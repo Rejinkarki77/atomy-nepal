@@ -891,6 +891,12 @@
     }
 
     document.title = `${p.name} · ${STORE.name}`;
+    if (/^https?:$/.test(location.protocol)) {
+      const canon = document.createElement("link");
+      canon.rel = "canonical";
+      canon.href = `${location.origin}${location.pathname}?id=${encodeURIComponent(p.id)}`;
+      document.head.appendChild(canon);
+    }
     const metaDesc = $('meta[name="description"]');
     if (metaDesc) metaDesc.setAttribute("content", `${p.name}: ${p.line} MRP in NPR. Order on WhatsApp from ${STORE.name}.`);
 
