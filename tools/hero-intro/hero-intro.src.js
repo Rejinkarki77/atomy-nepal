@@ -13,7 +13,7 @@
 import {
   WebGLRenderer, Scene, OrthographicCamera, Group, Mesh, BufferGeometry, BufferAttribute, LatheGeometry,
   RingGeometry, CircleGeometry, PlaneGeometry, MeshBasicMaterial, MeshStandardMaterial, MeshPhysicalMaterial,
-  TextureLoader, SRGBColorSpace, Vector2, Vector3, DirectionalLight, AmbientLight, PMREMGenerator,
+  TextureLoader, Texture, SRGBColorSpace, LinearFilter, Vector2, Vector3, DirectionalLight, AmbientLight, PMREMGenerator,
   AdditiveBlending, DoubleSide, CanvasTexture, NeutralToneMapping, LinearMipmapLinearFilter
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -60,11 +60,28 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     enter: [0.05, 1.05], yaw: [0.05, 1.45], veil: [0.25, 1.55], bg: [0.5, 1.85],
     lidOpen: [0.95, 1.9], tiltIn: [0.95, 1.75],
     head: [1.82, 2.12], fill: [2.0, 3.6], thin: [3.0, 3.3], tail: [3.28, 3.7], swirl: [3.18, 3.95], settle: [3.65, 4.2],
-    lidClose: [4.02, 4.9], tiltOut: [4.02, 4.88],
-    move: [4.78, 5.9], boxFall: [4.9, 5.72], boxSettle: [5.72, 6.07],
-    type: 5.02, glossOut: [5.85, 6.2], cross: [6.25, 6.7]
+    lidClose: [4.05, 4.78], tiltOut: [4.74, 5.3],
+    move: [4.85, 5.95], boxFall: [4.97, 5.79], boxSettle: [5.79, 6.14],
+    type: 5.1, glossOut: [5.95, 6.25], cross: [6.3, 6.75]
   };
   const CHAR = 0.042;   // typing speed per visible character (seconds)
+
+  /* The cream pour rendered in Blender (tools/hero-intro/blender/cream_pour.py): transparent frames that sit
+     exactly on the jar while it holds still (tilted 22 degrees) during the pour. */
+  const CREAM = { count: 60, fps: 24, t0: 1.8, w: 600, h: 1110, cy: 355 + 1110 / 2 };
+  // phones get a half-size copy of the same frames (much less to download)
+  const creamDir = Math.min(window.innerWidth || 1200, (window.screen && window.screen.width) || 1200) < 700 ? 'cream-s' : 'cream';
+  const creamUrl = (i) => `images/intro/${creamDir}/f${String(i).padStart(3, '0')}.webp`;
+  const creamFrames = new Array(CREAM.count);
+  const creamLoad = Promise.all(Array.from({ length: CREAM.count }, (_, i) => new Promise((resolve, reject) => {
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => { creamFrames[i] = im; (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(resolve); };
+    im.onerror = () => reject(new Error('cream frame ' + i));
+    im.src = creamUrl(i);
+  })));
+  creamLoad.catch(() => {});
+  let useBlenderCream = false;
 
   /* ---------------- Small helpers ---------------- */
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -145,6 +162,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       imageReady(els.product)
     ]), 7000);
     alive();
+    // the Blender cream frames: use them if they arrive in time, otherwise the WebGL cream takes over
+    useBlenderCream = await Promise.race([creamLoad.then(() => true, () => false), wait(Math.max(1200, 5200 - performance.now())).then(() => false)]);
+    alive();
     await appReady();
     if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, wait(1200)]);
     alive();
@@ -161,7 +181,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       hideLoader(true);
       window.__aenIntro = {
         seek(t) { update(t); three.render(); return true; },
-        finish, duration: END
+        finish, duration: END, blenderCream: useBlenderCream
       };
       return;
     }
@@ -268,10 +288,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const lid = new Group();
     lid.position.set(0, YS, 0);
     const lidInner = new Group(); lidInner.position.set(0, -YS, 0);
-    const lidSide = new Mesh(lidGeo, jarPhoto);
-    const lidGloss = new Mesh(lidGeo, gloss); lidGloss.renderOrder = 2;
-    const cap = new Mesh(capGeo, capMat);
-    const lidIn = new Mesh(lidInGeo, whiteMat);
+    // the lid draws after the Blender cream layer, so it covers the cream as it closes
+    const lidMats = [jarPhoto, capMat, whiteMat].map((m) => { const c = track(m.clone()); c.transparent = true; return c; });
+    const lidSide = new Mesh(lidGeo, lidMats[0]); lidSide.renderOrder = 10;
+    const lidGloss = new Mesh(lidGeo, gloss); lidGloss.renderOrder = 11;
+    const cap = new Mesh(capGeo, lidMats[1]); cap.renderOrder = 10;
+    const lidIn = new Mesh(lidInGeo, lidMats[2]); lidIn.renderOrder = 10;
     lidInner.add(lidSide, lidGloss, cap, lidIn);
     lid.add(lidInner);
     jar.add(lid);
@@ -345,8 +367,24 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const boxShadow = new Mesh(plane, boxShadowMat);
     boxShadow.renderOrder = -1;
 
+    // Blender cream layer
+    let creamTex = null, creamPlane = null;
+    if (useBlenderCream) {
+      creamTex = track(new Texture(creamFrames[0]));
+      creamTex.colorSpace = SRGBColorSpace;
+      creamTex.generateMipmaps = false;
+      creamTex.minFilter = LinearFilter;
+      creamTex.needsUpdate = true;
+      const creamMatB = track(new MeshBasicMaterial({ map: creamTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      creamPlane = new Mesh(track(new PlaneGeometry(CREAM.w, CREAM.h)), creamMatB);
+      creamPlane.position.set(JAR_POS.x, JAR_POS.y + CREAM.cy, 0);
+      creamPlane.renderOrder = 5;
+      creamPlane.frustumCulled = false;
+    }
+
     const product = new Group();
     product.add(jar, jarShadow);
+    if (creamPlane) product.add(creamPlane);
     scene.add(product);
     scene.add(box, boxShadow);   // the box falls in screen space at its final size, straight onto its spot
 
@@ -397,7 +435,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
         kT, kF,
         target: new Vector2(tcx - W / 2 + kT * JAR_ANCHOR.x, Hh / 2 - tcy + kT * JAR_ANCHOR.y),
         fg: new Vector2(fx - W / 2, Hh / 2 - fy),
-        lidDX: clamp(roomRight, R * 0.5, R * 1.22),
+        // the open lid always parks clear of the cream stream (on phones it is partly cropped by the panel edge)
+        lidDX: clamp(roomRight, R * 1.4, R * 1.5),
         lidDY: (H - YS) * (W >= 600 ? 1.05 : 1.25) + 40,
         top: Hh / 2 + 40
       };
@@ -411,7 +450,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     }
 
     return {
-      scene, camera, renderer, canvas, product, jar, lid, box, boxMat: boxPhoto, surface, surfPos, surfGeo, stream, stPos, stNor, streamGeo,
+      scene, camera, renderer, canvas, product, jar, lid, box, boxMat: boxPhoto, creamTex, creamPlane, creamIndex: -1, surface, surfPos, surfGeo, stream, stPos, stNor, streamGeo,
       NS, NA, SR, SA, gloss, jarShadow, boxShadow, shadowMat, boxShadowMat, layout, dispose,
       get W() { return W; }, get H() { return Hh; }, get lay() { return lay; },
       render() { renderer.render(scene, camera); }
@@ -533,7 +572,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const settle = prog(t, T.settle);
     const wob = settle > 0 && settle < 1 ? Math.sin(settle * Math.PI * 3) * (1 - settle) * 0.08 : 0;
     const ripA = R * 0.012 * (pouring ? 1 : Math.max(0, 1 - (t - T.tail[1]) / 0.5));
-    s.surface.visible = t > T.head[0] && t < T.lidClose[1] + 0.05;
+    const blender = !!s.creamPlane && t >= CREAM.t0 && t < T.lidClose[1];
+    if (s.creamPlane) {
+      s.creamPlane.visible = blender;
+      const fi = clamp(Math.floor((t - CREAM.t0) * CREAM.fps), 0, CREAM.count - 1);
+      if (blender && fi !== s.creamIndex) { s.creamTex.image = creamFrames[fi]; s.creamTex.needsUpdate = true; s.creamIndex = fi; }
+    }
+    s.surface.visible = !blender && t > T.head[0] && t < T.lidClose[1] + 0.05;
     const SR = s.SR, SA = s.SA, rMax = RNI - 1.5;
     const sp = s.surfPos;
     const hAt = (r, a) => {
@@ -565,7 +610,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     s.product.updateMatrixWorld(true);
     const headP = easeIn(prog(t, T.head));
     const tailP = easeIn(prog(t, T.tail));
-    s.stream.visible = headP > tailP + 0.002 && t < T.tail[1];
+    s.stream.visible = !blender && headP > tailP + 0.002 && t < T.tail[1];
     if (s.stream.visible) {
       s.jar.localToWorld(v3.set(0, hAt(0, 0) - R * 0.05, 0));
       const x0 = v3.x, yBot = v3.y, z0 = v3.z;

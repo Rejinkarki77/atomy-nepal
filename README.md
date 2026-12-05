@@ -26,6 +26,11 @@ on the lid carry on as before. Later visits in the same session show the normal 
 - **Safe by design:** people who turn off motion in their device settings, browsers without WebGL, or a slow/failed load
   get the normal hero. The loader can never stay up for more than a few seconds.
 - The intro does not wait for the n8n price feed; prices load in the background as usual.
+- **The cream pour is rendered in Blender** (Cycles): 60 transparent frames (24 per second) in `images/intro/cream/` (half-size copies for phones in `images/intro/cream-s/`) that sit exactly on
+  the 3D jar while it is filled. If they cannot load in time, a simpler real-time cream is used instead.
+  To re-render (for example to change the look of the cream):
+  `pip install bpy==5.2.5`, then in `tools/hero-intro/blender/` run
+  `python cream_pour.py --out frames` and `python frames_to_webp.py frames ../../../images/intro`.
 
 ## Before going live: settings in `js/config.js`
 
