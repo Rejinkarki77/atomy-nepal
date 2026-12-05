@@ -7,6 +7,8 @@
 <meta name="description" content="Atomy skin care, sun care and wellness at MRP in NPR. Order on WhatsApp from Kathmandu, with delivery across Nepal.">
 <meta name="theme-color" content="#f7f1e8">
 <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="images/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Atomy Essence Nepal">
 <meta property="og:title" content="Atomy Essence Nepal · Korean skin care and wellness from Kathmandu">
@@ -14,7 +16,7 @@
 <meta property="og:image" content="https://rejinkarki77.github.io/atomy-nepal/images/og.jpg">
 <meta property="og:url" content="https://rejinkarki77.github.io/atomy-nepal/">
 <link rel="canonical" href="https://rejinkarki77.github.io/atomy-nepal/">
-<script>(function(){var d=document.documentElement,q=location.search;try{var force=/[?&]intro=1/.test(q),skip=/[?&]intro=0/.test(q),seen=false;var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;try{seen=sessionStorage.getItem('aen-intro-seen')==='1'}catch(e){}if(skip||(!force&&(rm||seen))||!window.requestAnimationFrame)return;d.classList.add('intro-on');var h=document.head;['images/intro/jar.webp','images/intro/box.webp'].forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='image';l.crossOrigin='anonymous';l.href=u;h.appendChild(l)});var s=document.createElement('script');s.src='js/hero-intro.js';s.async=true;s.onerror=function(){d.classList.remove('intro-on')};h.appendChild(s);setTimeout(function(){if(!d.classList.contains('intro-running')&&!d.classList.contains('intro-done'))d.classList.remove('intro-on')},7000)}catch(e){d.classList.remove('intro-on')}})()</script><script>(function(){var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.classList.contains('app-ready'))d.classList.add('no-reveal')},3000);try{if(localStorage.getItem('aen-lang')==='ne'){d.lang='ne';if(!d.classList.contains('intro-on')){d.classList.add('i18n-pending');setTimeout(function(){d.classList.remove('i18n-pending')},2500)}}}catch(e){}})()</script>
+<script>(function(){var d=document.documentElement,q=location.search;try{var force=/[?&]intro=1/.test(q),skip=/[?&]intro=0/.test(q),seen=false;var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;try{seen=sessionStorage.getItem('aen-intro-seen')==='1'}catch(e){}try{var at=+localStorage.getItem('aen-intro-at');if(at&&Date.now()-at<6048e5)seen=true}catch(e){}var c=navigator.connection||{},slow=!!c.saveData||/2g|3g/.test(c.effectiveType||''),low=!!navigator.deviceMemory&&navigator.deviceMemory<=2;if(skip||(!force&&(rm||seen||slow||low))||!window.requestAnimationFrame)return;d.classList.add('intro-on');var h=document.head;['images/intro/jar.webp','images/intro/box.webp'].forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='image';l.crossOrigin='anonymous';l.href=u;h.appendChild(l)});var s=document.createElement('script');s.src='js/hero-intro.js';s.async=true;s.onerror=function(){d.classList.remove('intro-on')};h.appendChild(s);setTimeout(function(){if(!d.classList.contains('intro-running')&&!d.classList.contains('intro-done'))d.classList.remove('intro-on')},7000)}catch(e){d.classList.remove('intro-on')}})()</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "Store", "name": "Atomy Essence Nepal", "url": "https://rejinkarki77.github.io/atomy-nepal/", "image": "https://rejinkarki77.github.io/atomy-nepal/images/og.jpg", "description": "Atomy skin care, sun care and wellness at MRP in Nepali rupees, ordered on WhatsApp from Kathmandu.", "telephone": "+9779849956745", "email": "atomyessencenepal@gmail.com", "currenciesAccepted": "NPR", "address": {"@type": "PostalAddress", "addressLocality": "Kathmandu", "addressCountry": "NP"}, "areaServed": {"@type": "Country", "name": "Nepal"}}</script><script>(function(){var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.classList.contains('app-ready'))d.classList.add('no-reveal')},3000);try{if(localStorage.getItem('aen-lang')==='ne'){d.lang='ne';if(!d.classList.contains('intro-on')){d.classList.add('i18n-pending');setTimeout(function(){d.classList.remove('i18n-pending')},2500)}}}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Jost:wght@400;500&amp;family=Noto+Sans+Devanagari:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap">
@@ -164,7 +166,7 @@
               <span class="ai-drop-text" data-i18n="ai.choose">Choose or take a photo</span>
             </label>
             <input id="ai-file" name="photo" type="file" accept="image/*" class="sr-only">
-            <label class="consent"><input type="checkbox" name="consent" id="ai-consent"> <span data-i18n="ai.consent">I agree to send this photo for a one-time skin check. It is not saved. I am 18 or older.</span></label>
+            <label class="consent"><input type="checkbox" name="consent" id="ai-consent"> <span data-i18n="ai.consent">I agree to send this photo to Google's Gemini AI for a one-time skin check. We do not save it. I am 18 or older.</span> <a href="privacy.html#ai" data-i18n="ai.privacy">How we handle it</a></label>
             <button class="btn btn-lg btn-block" type="submit" data-i18n="ai.submit">Get my suggestions</button>
             <p class="form-note" id="ai-note" role="status" aria-live="polite"></p>
           </form>
@@ -246,6 +248,7 @@
         <form class="newsletter-form" id="newsletter-form" novalidate>
           <label class="sr-only" for="newsletter-email" data-i18n="news.label">Email address</label>
           <input id="newsletter-email" name="email" type="email" autocomplete="email" placeholder="Your email address" data-i18n-attr="placeholder:news.placeholder" required>
+          <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
           <button class="btn btn-lg" type="submit" data-i18n="news.submit">Subscribe</button>
         </form>
         <p class="form-note" id="newsletter-note" role="status" aria-live="polite"></p>
@@ -276,6 +279,7 @@
         <li><a href="index.html#free-facial" data-i18n="nav.facial">Free facial</a></li>
         <li><a href="index.html#member" data-i18n="nav.member">Become a member</a></li>
         <li><a href="cart.html" data-i18n="nav.cart">Cart</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">Privacy</a></li>
       </ul>
     </nav>
     <div class="footer-col">

@@ -4,6 +4,15 @@ A fast static website: plain HTML, CSS and JavaScript, with no build step and no
 Pages: `index.html` (home), `shop.html`, `product.html?id=…`, `cart.html`, `about.html`.
 Every page works in English and Nepali (the EN / ने button in the header).
 
+## Privacy and search
+
+- `privacy.html` explains, in English and Nepali, what the site collects (orders, reviews, newsletter, AI photo check).
+  Keep it in step if you add new features.
+- `sitemap.xml` lists every page and product. Add the site to Google Search Console and submit
+  `https://rejinkarki77.github.io/atomy-nepal/sitemap.xml` there. Product pages also carry structured data
+  (name, photo, brand, MRP in NPR) for Google.
+- `404.html` is the friendly "page not found" page GitHub Pages shows for wrong addresses.
+
 ## Put it online
 
 Upload the whole folder to any static host, for example Netlify (drag and drop the folder),
@@ -16,7 +25,9 @@ If you change the website's address, nothing else needs changing: the n8n automa
 On the first home page visit of a browser session, visitors see a short branded loader, then a 3D Aqua Cream jar:
 the lid lifts away, a thick stream of cream fills the jar, the lid closes, the jar glides onto the stone and the box
 drops in beside it while the headline types itself. It then hands over to the normal hero picture, and the water drops
-on the lid carry on as before. Later visits in the same session show the normal hero straight away.
+on the lid carry on as before. It plays at most once a week per browser, and a **Skip intro** button (or the Esc key)
+jumps straight to the normal hero. It is not shown with data saver on, on slow (2G/3G) connections, on phones with
+2 GB of memory or less, or when the device cannot keep it smooth.
 
 - **Replay it:** open `index.html?intro=1`. **Skip it:** `index.html?intro=0`.
 - **Files:** `js/hero-intro.js` (the animation, loaded only when the intro plays), `images/intro/jar.webp` and
@@ -47,10 +58,16 @@ Anything left empty (`""` or `[]`) is simply hidden on the website.
 | `facialVideo` | Video for the Free facial section: a YouTube link, or a file in the site such as `videos/facial.mp4`. |
 | `tiktokVideos` | List of TikTok videos. Each `{ url, thumb, title }`: tapping it opens that exact video on TikTok. `thumb` is optional (a picture in `images/tiktok/`). The section stays hidden until at least one is added. |
 | `certificates` | Extra certificates (for example the German Dermatest certificate): `{ title, text, logo }`. They appear under "Awards and certificates" on the About page. Put logos in `images/certificates/`. |
-| `newsletter` | Connect the Google Sheet (below). Until then, sign-ups arrive on WhatsApp. |
+| `newsletterSubmit` | n8n address that saves newsletter sign-ups in the data table **Atomy Newsletter** (already set up). |
+| `newsletter` | Optional Google Form instead of n8n (used only if `newsletterSubmit` is empty). |
 | `mrpFeed`, `reviewsFeed`, `reviewSubmit`, `skinAi` | n8n automations (below). Empty = that feature is switched off. |
 
-## Newsletter → Google Sheet (5 minutes)
+## Newsletter
+
+Sign-ups are saved by the n8n workflow **Atomy Essence · Newsletter sign-ups** in the data table **Atomy Newsletter**
+(email, language, page). Repeat sign-ups and bots are filtered out. Export the table from n8n to send emails.
+
+### Optional: Google Sheet instead (5 minutes)
 
 1. Go to forms.google.com and create a blank form with one **Short answer** question called `Email`.
 2. In the **Responses** tab, click **Link to Sheets**. Sign-ups will land in that sheet.
@@ -69,7 +86,8 @@ Prices on the website come live from your n8n account:
 
 - **Update MRP form**: https://nexaflownp.app.n8n.cloud/form/atomy-essence-update-mrp
   Log in to n8n, pick the item, type the new MRP, and press **Save MRP**. Only people logged in to your n8n can use it.
-- The website picks up the new MRP within about 10 minutes (each visitor's browser re-checks every 10 minutes).
+- Pages show straight away with the last known MRP; each visitor's browser re-checks n8n at most once an hour and
+  updates the prices on the page if they changed. New visitors always get the latest MRP.
 - Every change is recorded in the n8n data table **Atomy Price Changes**: old MRP, new MRP, who changed it and when.
 - All MRPs live in the n8n data table **Atomy Price List**. You can also edit a price there directly.
 - n8n workflows: **Atomy Essence · Update MRP form** and **Atomy Essence · Website MRP feed**. Both must stay active (published).

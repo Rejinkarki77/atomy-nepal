@@ -174,7 +174,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     prepareStage(canvas);
     three.layout();
     update(0);
+    const warm = [three.creamPlane, three.box, three.stream, three.surface].filter(Boolean);
+    warm.forEach((o) => { o.visible = true; });
+    if (three.creamTex) renderer.initTexture(three.creamTex);
     renderer.compile(three.scene, three.camera);
+    three.render();
+    warm.forEach((o) => { o.visible = false; });
+    update(0);
     three.render();
 
     if (DEBUG) {
@@ -408,10 +414,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     let W = 1, Hh = 1, lay = null;
     function layout() {
       const pr = els.panel.getBoundingClientRect();
-      W = Math.max(1, pr.width); Hh = Math.max(1, pr.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, W < 600 ? 2 : 1.75);
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(W, Hh, false);
+      const nW = Math.max(1, pr.width), nH = Math.max(1, pr.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, nW < 600 ? 2 : 1.75);
+      // only rebuild the drawing buffer when the size really changed (it is costly)
+      if (nW !== W || nH !== Hh || dpr !== renderer.getPixelRatio()) {
+        W = nW; Hh = nH;
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(W, Hh, false);
+      }
       camera.left = -W / 2; camera.right = W / 2; camera.top = Hh / 2; camera.bottom = -Hh / 2;
       camera.updateProjectionMatrix();
       const ir = els.product.getBoundingClientRect();
@@ -526,10 +536,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     veil.style.opacity = String(1 - smooth(prog(t, T.veil)));
     const bgp = smooth(prog(t, T.bg));
     els.scene.style.opacity = String(bgp);
-    els.bg.style.filter = bgp < 1 ? `blur(${(1 - bgp) * 10}px)` : '';
+    // fade and a slight zoom only (an animated blur is costly on phones without a strong graphics chip)
     els.bg.style.transform = bgp < 1 ? `scale(${1.06 - 0.06 * bgp})` : '';
     const cross = smooth(prog(t, T.cross));
-    s.canvas.style.opacity = String(smooth(prog(t, [0.05, 0.6])) * (1 - cross));
+    // never fully 0 before the end: the canvas is already composited behind the loader (no first-frame stall)
+    s.canvas.style.opacity = String(t < T.cross[1] ? Math.max(0.002, smooth(prog(t, [0.05, 0.6])) * (1 - cross)) : 0);
     els.scene.classList.toggle('intro-show-product', t >= T.cross[0]);
     els.scene.classList.toggle('intro-landed', t >= T.boxFall[1]);
 
@@ -595,16 +606,18 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       h += R * 0.012 * Math.pow(rn, 6);   // meniscus at the wall
       return h;
     };
-    sp[0] = 0; sp[1] = hAt(0, 0); sp[2] = 0;
-    for (let i = 0; i < SR; i++) {
-      const r = rMax * Math.pow((i + 1) / SR, 0.85);
-      for (let j = 0; j < SA; j++) {
-        const a = (j / SA) * Math.PI * 2, o = (1 + i * SA + j) * 3;
-        sp[o] = Math.sin(a) * r; sp[o + 1] = hAt(r, a); sp[o + 2] = Math.cos(a) * r;
+    if (s.surface.visible) {   // only rebuilt while it is on screen (not while the Blender frames show)
+      sp[0] = 0; sp[1] = hAt(0, 0); sp[2] = 0;
+      for (let i = 0; i < SR; i++) {
+        const r = rMax * Math.pow((i + 1) / SR, 0.85);
+        for (let j = 0; j < SA; j++) {
+          const a = (j / SA) * Math.PI * 2, o = (1 + i * SA + j) * 3;
+          sp[o] = Math.sin(a) * r; sp[o + 1] = hAt(r, a); sp[o + 2] = Math.cos(a) * r;
+        }
       }
+      s.surfGeo.attributes.position.needsUpdate = true;
+      s.surfGeo.computeVertexNormals();
     }
-    s.surfGeo.attributes.position.needsUpdate = true;
-    s.surfGeo.computeVertexNormals();
 
     // stream: from above the hero into the jar opening
     s.product.updateMatrixWorld(true);
@@ -676,17 +689,40 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
   }
 
   /* ---------------- Run, finish, fall back ---------------- */
+  let skipBtn = null;
+  const onKey = (e) => { if (e.key === 'Escape') finish(); };
+  function addSkip() {
+    skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'intro-skip';
+    const label = window.I18N ? window.I18N.t('intro.skip') : 'Skip intro';
+    skipBtn.textContent = label && label !== 'intro.skip' ? label : 'Skip intro';
+    skipBtn.addEventListener('click', () => finish());
+    document.body.appendChild(skipBtn);
+    document.addEventListener('keydown', onKey);
+  }
+
   function run() {
+    addSkip();
     const t0 = performance.now();
     let last = t0;
     let ro = null;
     if ('ResizeObserver' in window) { ro = new ResizeObserver(() => three && three.layout()); ro.observe(els.panel); }
+    // leaving the tab: go straight to the normal hero rather than jumping mid-way when coming back
+    const onHide = () => { if (document.hidden) finish(); };
+    document.addEventListener('visibilitychange', onHide);
+    const gaps = [];
     const frame = (now) => {
-      if (finished) { if (ro) ro.disconnect(); return; }
-      // a hidden tab pauses animation frames: skip ahead instead of jumping mid-way
-      if (now - last > 1200) { finish(); return; }
+      if (finished) { if (ro) ro.disconnect(); document.removeEventListener('visibilitychange', onHide); return; }
+      if (now - last > 4000) { finish(); return; }   // the page was frozen for a long time
+      if (now > last) { gaps.push(now - last); if (gaps.length > 24) gaps.shift(); }
       last = now;
       const t = (now - t0) / 1000;
+      // a device too slow for a smooth show (typical frame over 1/8 s) gets the normal hero instead
+      if (t > 2 && gaps.length >= 16) {
+        const med = gaps.slice().sort((x, y) => x - y)[gaps.length >> 1];
+        if (med > 125) { finish(); return; }
+      }
       try {
         update(t);
         three.render();
@@ -715,6 +751,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     html.classList.remove('intro-on', 'intro-running', 'intro-text-ready');
     clearStage();
     hideLoader(false);
+    if (skipBtn) { skipBtn.remove(); skipBtn = null; }
+    document.removeEventListener('keydown', onKey);
   }
 
   // anything went wrong before the show started: plain hero, as if there were no intro
@@ -729,6 +767,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     } else html.classList.remove('intro-on', 'intro-running', 'intro-text-ready');
   }
 
-  try { sessionStorage.setItem('aen-intro-seen', '1'); } catch (e) { /* private mode */ }
+  try { sessionStorage.setItem('aen-intro-seen', '1'); localStorage.setItem('aen-intro-at', String(Date.now())); } catch (e) { /* private mode */ }
   withTimeout(main(), 9000).catch(() => { if (started) finish(); else fallback(); });
 })();

@@ -174,8 +174,7 @@
   /* ---------- Live MRP from n8n ---------- */
 
   const MRP_CACHE_KEY = "aen-mrp-v1";
-  const MRP_FRESH_FOR = 10 * 60 * 1000; // re-check n8n at most every 10 minutes per visitor
-  const MRP_WAIT = 1500;                // never hold the page longer than this
+  const MRP_FRESH_FOR = 60 * 60 * 1000; // re-check n8n at most once an hour per visitor (keeps n8n runs low)
 
   function applyMrp(map) {
     if (!map || typeof map !== "object") return;
@@ -195,19 +194,28 @@
       });
   }
 
-  async function loadMrp() {
+  // Products show straight away with the last known MRP (or the built-in list); fresh MRP from n8n is
+  // fetched in the background and, if anything changed, the prices on the page update in place.
+  let mrpCached = null;
+  try { mrpCached = JSON.parse(storage.get(MRP_CACHE_KEY) || "null"); } catch (e) { mrpCached = null; }
+  if (mrpCached && mrpCached.mrp) applyMrp(mrpCached.mrp);
+
+  const priceRefreshers = [];
+  const priceKey = () => PRODUCTS.map((p) => p.options.map((o) => o.price).join(",")).join(";");
+  function repaintPrices() {
+    priceRefreshers.forEach((fn) => { try { fn(); } catch (e) { /* keep going */ } });
+    $$(".card[data-product]").forEach((c) => cardSetOption(c, c.dataset.opt));
+    cartChanged();
+  }
+  function refreshMrp() {
     const url = STORE.mrpFeed;
     if (!url) return;
-    let cached = null;
-    try { cached = JSON.parse(storage.get(MRP_CACHE_KEY) || "null"); } catch (e) { cached = null; }
-    if (cached && cached.mrp && Date.now() - cached.savedAt < MRP_FRESH_FOR) { applyMrp(cached.mrp); return; }
-    // Ask n8n, but don't keep shoppers waiting: after MRP_WAIT use the last known (or built-in) prices.
-    // A late answer is still saved, so the next page shows the new prices.
-    const live = fetchMrp(url).catch(() => null);
-    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), MRP_WAIT));
-    const mrp = await Promise.race([live, timeout]);
-    if (mrp) applyMrp(mrp);
-    else if (cached && cached.mrp) applyMrp(cached.mrp);
+    if (mrpCached && mrpCached.mrp && Date.now() - mrpCached.savedAt < MRP_FRESH_FOR) return;
+    fetchMrp(url).then((mrp) => {
+      const before = priceKey();
+      applyMrp(mrp);
+      if (priceKey() !== before) repaintPrices();
+    }).catch(() => { /* keep the prices already shown */ });
   }
 
   /* ---------- Toast, fly-to-cart, badge bump ---------- */
@@ -553,7 +561,16 @@
       const cfg = STORE.newsletter || {};
       const button = $("button", form);
       button.disabled = true;
-      if (cfg.formAction && cfg.emailField) {
+      if (isHttps(STORE.newsletterSubmit)) {
+        // saved in the n8n data table "Atomy Newsletter"
+        try {
+          await postJSON(STORE.newsletterSubmit, { email, lang: I.lang, page: document.body.dataset.page || "", website: form.elements.website ? form.elements.website.value : "" }, 20000);
+          form.reset();
+          note.textContent = t("news.thanks");
+        } catch (err) {
+          note.textContent = (err && err.fromServer && err.message) || t("news.error");
+        }
+      } else if (cfg.formAction && cfg.emailField) {
         try {
           // Google Forms accepts a plain form post; "no-cors" means we can't read the reply, which is fine.
           await fetch(cfg.formAction, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [cfg.emailField]: email }) });
@@ -832,9 +849,15 @@
     });
 
     render();
+    priceRefreshers.push(render);
   }
 
   /* ---------- Product page ---------- */
+
+  function optionPriceHTML(p, o) {
+    const s = savingFor(p, o);
+    return money(o.price) + (s ? `<s class="price-was"><span class="sr-only">${esc(t("price.sep"))}: </span>${money(s.separate)}</s>` : "");
+  }
 
   function optionsHTML(p, sel) {
     if (p.type === "single") return "";
@@ -851,7 +874,7 @@
       return `<label class="option-row${o.id === sel.id ? " is-selected" : ""}">
         <input type="radio" name="opt" value="${esc(o.id)}"${o.id === sel.id ? " checked" : ""}>
         <span class="option-name">${esc(optName(o))}${o.detail ? `<small>${esc(optDetail(o))}</small>` : ""}</span>
-        <span class="option-price">${money(o.price)}${s ? `<s class="price-was"><span class="sr-only">${esc(t("price.sep"))}: </span>${money(s.separate)}</s>` : ""}</span>
+        <span class="option-price">${optionPriceHTML(p, o)}</span>
       </label>`;
     }).join("")}</div></fieldset>`;
   }
@@ -891,6 +914,20 @@
     }
 
     document.title = `${p.name} · ${STORE.name}`;
+    try {
+      const prices = p.options.map((o) => o.price);
+      const ld = document.createElement("script");
+      ld.type = "application/ld+json";
+      ld.textContent = JSON.stringify({
+        "@context": "https://schema.org", "@type": "Product", name: p.name,
+        image: [new URL(img(p), location.href).href], description: `${p.line} ${p.about}`,
+        brand: { "@type": "Brand", name: "Atomy" }, category: p.category,
+        offers: prices.length > 1
+          ? { "@type": "AggregateOffer", priceCurrency: "NPR", lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length }
+          : { "@type": "Offer", priceCurrency: "NPR", price: prices[0], url: location.href }
+      });
+      document.head.appendChild(ld);
+    } catch (e) { /* structured data is optional */ }
     if (/^https?:$/.test(location.protocol)) {
       const canon = document.createElement("link");
       canon.rel = "canonical";
@@ -980,6 +1017,19 @@
       }).observe(mainBtn);
     }
 
+    priceRefreshers.push(() => {
+      $$(".option-row", root).forEach((row) => {
+        const o = optionOf(p, $("input", row).value);
+        if (o) $(".option-price", row).innerHTML = optionPriceHTML(p, o);
+      });
+      const det = $(".details", root);
+      if (det) {
+        det.outerHTML = detailsHTML(p);
+        $$(".details [data-reveal]", root).forEach((el) => el.classList.add("is-in"));
+      }
+      update();
+    });
+
     const related = PRODUCTS.filter((x) => x.id !== p.id && x.category === p.category);
     PRODUCTS.forEach((x) => { if (x.id !== p.id && x.bestSeller && !related.includes(x)) related.push(x); });
     $("#related-grid").innerHTML = related.slice(0, 4).map((x) => cardHTML(x)).join("");
@@ -1037,7 +1087,7 @@
     const key = "aen-rv-" + id;
     try {
       const c = JSON.parse(sessionStorage.getItem(key) || "null");
-      if (c && Date.now() - c.at < 10 * 60 * 1000) return c.data;
+      if (c && Date.now() - c.at < 30 * 60 * 1000) return c.data;
     } catch (e) { /* no cache */ }
     const url = STORE.reviewsFeed + (STORE.reviewsFeed.includes("?") ? "&" : "?") + "product=" + encodeURIComponent(id);
     const res = await fetch(url, { headers: { Accept: "application/json" } });
@@ -1341,7 +1391,7 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resolve);
     else resolve();
   });
-  // Words, menus and animations straight away; products once prices are known.
+  // Everything renders straight away; fresh prices follow in the background.
   domReady.then(() => {
     I.applyStatic();
     document.documentElement.classList.remove("i18n-pending");
@@ -1349,13 +1399,12 @@
     initButtons();
     initCerts();
     initReveal();
-  });
-  Promise.all([domReady, loadMrp().catch(() => {})]).then(() => {
     initChrome();
     const page = document.body.dataset.page;
     if (page === "home") initHome();
     if (page === "shop") initShop();
     if (page === "product") initProduct();
     if (page === "cart") initCart();
+    refreshMrp();
   });
 })();

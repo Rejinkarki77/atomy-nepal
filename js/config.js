@@ -46,9 +46,11 @@ window.STORE = {
   reviewsFeed: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-reviews",
   reviewSubmit: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-review",
   skinAi: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-skin",
+  newsletterSubmit: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-newsletter",
 
-  // Newsletter sign-ups go to a Google Sheet through a Google Form (see README.md).
-  // Until both values are filled in, sign-ups are sent to you on WhatsApp instead.
+  // Newsletter sign-ups are saved by n8n (newsletterSubmit above, data table "Atomy Newsletter").
+  // Optional alternative: a Google Form (used only if newsletterSubmit is empty). Without either,
+  // sign-ups are sent to you on WhatsApp.
   newsletter: {
     formAction: "", // e.g. "https://docs.google.com/forms/d/e/XXXXXXXX/formResponse"
     emailField: ""  // e.g. "entry.1234567890"

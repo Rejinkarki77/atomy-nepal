@@ -1045,10 +1045,39 @@ html[lang="ne"] .cat-name { font-size: 1.25rem; }
 .intro-on .scene.intro-landed .scene-ripples i { animation: scene-ripple 2.2s ease-out both !important; }
 .intro-on .scene.intro-landed .scene-ripples i:nth-child(2) { animation-delay: 0.25s !important; }
 .intro-on .scene.intro-landed .scene-ripples i:nth-child(3) { animation-delay: 0.5s !important; }
-.intro-on .scene-bg { transition: none; will-change: transform, filter; }
+.intro-on .scene-bg { transition: none; will-change: transform; }
 
 /* after the intro: final hero, nothing replays; the water drops on the lid carry on */
 .intro-done .hero h1, .intro-done .hero .lede, .intro-done .hero-copy > .btn { animation: none; }
 .intro-done .scene-product, .intro-done .scene-shadow { animation: none !important; opacity: 1; transform: none; }
 .intro-done .scene-splash i, .intro-done .scene-ripples i { animation: none !important; }
 .intro-done .scene-drop, .intro-done .scene-lid-splash i, .intro-done .scene-lid-splash b { animation-delay: 0.9s; }
+
+/* =====================================================================
+   AUDIT FIXES
+   ===================================================================== */
+
+/* "Skip intro" button while the home intro plays */
+.intro-skip {
+  position: fixed; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 60;
+  min-height: 44px; padding: 0 20px; border: 1px solid rgba(27, 44, 58, 0.18); border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94); color: var(--ink); font: 500 0.95rem/1 var(--font-sans); cursor: pointer;
+  box-shadow: 0 6px 18px rgba(27, 44, 58, 0.12);
+  animation: rise 0.5s ease 1.2s backwards;
+}
+.intro-skip:hover { background: var(--white); }
+@media (min-width: 760px) { .intro-skip { left: calc(24px + env(safe-area-inset-left, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); } }
+
+/* the hero button's shine plays a few times, then rests */
+.hero .btn:not(.btn-ghost)::after { animation-iteration-count: 3; }
+
+/* keep space for products while they render, so nothing jumps */
+#shop-grid:empty { min-height: 70vh; }
+#product-root:not(:has(.product, .not-found)) { min-height: 100vh; }
+
+/* privacy page */
+.prose { max-width: 760px; }
+.prose-block { background: var(--white); border-radius: var(--radius); padding: clamp(20px, 3vw, 32px); margin-bottom: 16px; }
+.prose-block h2 { font-family: var(--font-serif); font-weight: 600; font-size: clamp(1.5rem, 2.6vw, 1.9rem); line-height: 1.15; margin: 0 0 8px; }
+.prose-block p { margin: 0; color: var(--muted); }
+.consent a { color: var(--ink); text-underline-offset: 3px; }
