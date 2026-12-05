@@ -994,3 +994,61 @@ html[lang="ne"] .cat-name { font-size: 1.25rem; }
 .lightbox img { max-width: 100%; max-height: 86vh; border-radius: 16px; }
 .lightbox-close { position: absolute; top: -14px; right: -14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--white); color: var(--ink); font-size: 1.6rem; line-height: 1; cursor: pointer; box-shadow: var(--shadow); }
 @media (max-width: 599px) { .lightbox-close { top: 8px; right: 8px; } }
+
+/* =====================================================================
+   HOME INTRO: branded loader + cinematic 3D Aqua Cream (js/hero-intro.js)
+   Everything here only applies while html.intro-on is set (first home visit of a session).
+   ===================================================================== */
+
+/* loader */
+.intro-loader { display: none; }
+.intro-on .intro-loader {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  background: var(--cream);
+  animation: intro-loader-failsafe 0.6s ease 12s forwards;   /* never traps the visitor */
+}
+.intro-loader-mark { display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.intro-loader .logo-name { font-size: clamp(2.2rem, 7vw, 3.4rem); animation: intro-logo-in 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s backwards; }
+.intro-loader .logo-place { font-size: 0.8rem; letter-spacing: 0.5em; margin-top: 10px; animation: intro-place-in 1.1s ease 0.45s backwards; }
+.intro-loader-line { position: relative; width: 120px; height: 1px; margin-top: 26px; background: rgba(27, 44, 58, 0.14); overflow: hidden; }
+.intro-loader-line::after { content: ""; position: absolute; inset: 0; background: var(--blue); transform-origin: left center; animation: intro-line 1.3s cubic-bezier(0.6, 0, 0.2, 1) 0.3s backwards; }
+.intro-loader.is-out { opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
+@keyframes intro-logo-in { from { opacity: 0; transform: translateY(10px); letter-spacing: 0.08em; } to { opacity: 1; transform: none; } }
+@keyframes intro-place-in { from { opacity: 0; letter-spacing: 0.9em; } to { opacity: 1; } }
+@keyframes intro-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes intro-loader-failsafe { to { opacity: 0; visibility: hidden; } }
+.intro-debug .intro-loader { display: none !important; }
+
+/* hero during the intro: the 3D canvas sits over the panel; a cream veil lets the panel appear gradually */
+.intro-on .hero-panel { position: relative; }
+.intro-on .hero-panel > .hero-copy, .intro-on .hero-panel > .hero-media { position: relative; z-index: 1; }
+.intro-veil { position: absolute; inset: 0; z-index: 0; background: var(--cream); pointer-events: none; }
+.intro-canvas { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: block; pointer-events: none; opacity: 0; }
+
+/* headline, line and button wait for the typing */
+.intro-on .hero h1, .intro-on .hero .lede, .intro-on .hero-copy > .btn { animation: none; }
+.intro-on:not(.intro-text-ready) .hero h1, .intro-on:not(.intro-text-ready) .hero .lede, .intro-on:not(.intro-text-ready) .hero-copy > .btn {
+  opacity: 0; animation: intro-text-failsafe 0s linear 12s forwards;
+}
+@keyframes intro-text-failsafe { to { opacity: 1; } }
+.tc, .tw { opacity: 0; filter: blur(5px); transition: opacity 0.34s ease, filter 0.34s ease; }
+.tc.on, .tw.on { opacity: 1; filter: blur(0); }
+.intro-on .hero-copy > .btn { transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.2s ease, box-shadow 0.2s ease; }
+.intro-on .hero-copy > .btn.intro-hide { opacity: 0; transform: translateY(14px); }
+
+/* the arch scene: its own entrance waits for the intro (the splash plays when the box lands) */
+.intro-on .scene *, .intro-on .scene i, .intro-on .scene b { animation: none !important; }
+.intro-on .scene { opacity: 0; }
+.intro-on .scene-product, .intro-on .scene-shadow { opacity: 0; transform: none; transition: opacity 0.45s ease; }
+.intro-on .scene.intro-show-product .scene-product, .intro-on .scene.intro-show-product .scene-shadow { opacity: 1; }
+.intro-on .scene.intro-landed .scene-splash i { animation: scene-splash 0.95s ease-out both !important; }
+.intro-on .scene.intro-landed .scene-ripples i { animation: scene-ripple 2.2s ease-out both !important; }
+.intro-on .scene.intro-landed .scene-ripples i:nth-child(2) { animation-delay: 0.25s !important; }
+.intro-on .scene.intro-landed .scene-ripples i:nth-child(3) { animation-delay: 0.5s !important; }
+.intro-on .scene-bg { transition: none; will-change: transform, filter; }
+
+/* after the intro: final hero, nothing replays; the water drops on the lid carry on */
+.intro-done .hero h1, .intro-done .hero .lede, .intro-done .hero-copy > .btn { animation: none; }
+.intro-done .scene-product, .intro-done .scene-shadow { animation: none !important; opacity: 1; transform: none; }
+.intro-done .scene-splash i, .intro-done .scene-ripples i { animation: none !important; }
+.intro-done .scene-drop, .intro-done .scene-lid-splash i, .intro-done .scene-lid-splash b { animation-delay: 0.9s; }

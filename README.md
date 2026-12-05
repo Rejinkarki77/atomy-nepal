@@ -11,6 +11,22 @@ Cloudflare Pages, GitHub Pages, or your own web hosting's `public_html`. Don't u
 
 If you change the website's address, nothing else needs changing: the n8n automations accept requests from any address.
 
+## Home intro animation (3D Aqua Cream)
+
+On the first home page visit of a browser session, visitors see a short branded loader, then a 3D Aqua Cream jar:
+the lid lifts away, a thick stream of cream fills the jar, the lid closes, the jar glides onto the stone and the box
+drops in beside it while the headline types itself. It then hands over to the normal hero picture, and the water drops
+on the lid carry on as before. Later visits in the same session show the normal hero straight away.
+
+- **Replay it:** open `index.html?intro=1`. **Skip it:** `index.html?intro=0`.
+- **Files:** `js/hero-intro.js` (the animation, loaded only when the intro plays), `images/intro/jar.webp` and
+  `images/intro/box.webp` (labels taken from the real product photo), styles at the end of `css/style.css`.
+- **Source:** `tools/hero-intro/hero-intro.src.js`. To change timings, edit the `T` table near the top, then rebuild:
+  `cd tools/hero-intro && npm install && npm run build` (writes `js/hero-intro.js`).
+- **Safe by design:** people who turn off motion in their device settings, browsers without WebGL, or a slow/failed load
+  get the normal hero. The loader can never stay up for more than a few seconds.
+- The intro does not wait for the n8n price feed; prices load in the background as usual.
+
 ## Before going live: settings in `js/config.js`
 
 Anything left empty (`""` or `[]`) is simply hidden on the website.

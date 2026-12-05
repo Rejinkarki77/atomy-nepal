@@ -14,7 +14,7 @@
 <meta property="og:image" content="https://rejinkarki77.github.io/atomy-nepal/images/og.jpg">
 <meta property="og:url" content="https://rejinkarki77.github.io/atomy-nepal/">
 <link rel="canonical" href="https://rejinkarki77.github.io/atomy-nepal/">
-<script>(function(){var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.classList.contains('app-ready'))d.classList.add('no-reveal')},3000);try{if(localStorage.getItem('aen-lang')==='ne'){d.lang='ne';d.classList.add('i18n-pending');setTimeout(function(){d.classList.remove('i18n-pending')},2500)}}catch(e){}})()</script>
+<script>(function(){var d=document.documentElement,q=location.search;try{var force=/[?&]intro=1/.test(q),skip=/[?&]intro=0/.test(q),seen=false;var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;try{seen=sessionStorage.getItem('aen-intro-seen')==='1'}catch(e){}if(skip||(!force&&(rm||seen))||!window.requestAnimationFrame)return;d.classList.add('intro-on');var h=document.head;['images/intro/jar.webp','images/intro/box.webp'].forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='image';l.crossOrigin='anonymous';l.href=u;h.appendChild(l)});var s=document.createElement('script');s.src='js/hero-intro.js';s.async=true;s.onerror=function(){d.classList.remove('intro-on')};h.appendChild(s);setTimeout(function(){if(!d.classList.contains('intro-running')&&!d.classList.contains('intro-done'))d.classList.remove('intro-on')},7000)}catch(e){d.classList.remove('intro-on')}})()</script><script>(function(){var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.classList.contains('app-ready'))d.classList.add('no-reveal')},3000);try{if(localStorage.getItem('aen-lang')==='ne'){d.lang='ne';if(!d.classList.contains('intro-on')){d.classList.add('i18n-pending');setTimeout(function(){d.classList.remove('i18n-pending')},2500)}}}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Jost:wght@400;500&amp;family=Noto+Sans+Devanagari:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap">
@@ -27,6 +27,9 @@
 <script src="js/app.js" defer></script>
 </head>
 <body data-page="home">
+<div class="intro-loader" aria-hidden="true">
+  <div class="intro-loader-mark"><span class="logo-name">Atomy Essence</span><span class="logo-place">Nepal</span><span class="intro-loader-line"></span></div>
+</div>
 <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
 <header class="site-header">
   <div class="container header-inner">

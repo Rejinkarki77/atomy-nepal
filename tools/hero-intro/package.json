@@ -1,0 +1,12 @@
+{
+  "name": "atomy-hero-intro",
+  "private": true,
+  "description": "Source of js/hero-intro.js (the 3D Aqua Cream intro on the home page). Rebuild with: npm install && npm run build",
+  "scripts": {
+    "build": "esbuild hero-intro.src.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=../../js/hero-intro.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "three": "0.170.0"
+  }
+}
