@@ -25,9 +25,10 @@ If you change the website's address, nothing else needs changing: the n8n automa
 On the first home page visit of a browser session, visitors see a short branded loader, then a 3D Aqua Cream jar:
 the lid lifts away, a thick stream of cream fills the jar, the lid closes, the jar glides onto the stone and the box
 drops in beside it while the headline types itself. It then hands over to the normal hero picture, and the water drops
-on the lid carry on as before. It plays at most once a week per browser, and a **Skip intro** button (or the Esc key)
-jumps straight to the normal hero. It is not shown with data saver on, on slow (2G/3G) connections, on phones with
-2 GB of memory or less, or when the device cannot keep it smooth.
+on the lid carry on as before. It plays on phones, tablets and computers every time the home page is opened or
+reloaded, but not when someone comes back to Home from another page of the site (or uses back/forward), so shoppers
+are not slowed down while browsing. A **Skip intro** button (or the Esc key) jumps straight to the normal hero.
+It is not shown when the device's "reduce motion" accessibility setting is on, or on a device too weak to animate it.
 
 - **Replay it:** open `index.html?intro=1`. **Skip it:** `index.html?intro=0`.
 - **Files:** `js/hero-intro.js` (the animation, loaded only when the intro plays), `images/intro/jar.webp` and

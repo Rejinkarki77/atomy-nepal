@@ -718,10 +718,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
       if (now > last) { gaps.push(now - last); if (gaps.length > 24) gaps.shift(); }
       last = now;
       const t = (now - t0) / 1000;
-      // a device too slow for a smooth show (typical frame over 1/8 s) gets the normal hero instead
-      if (t > 2 && gaps.length >= 16) {
+      // only a device that truly cannot animate (typical frame over 1/4 s) gets the still hero instead
+      if (t > 2.5 && gaps.length >= 16) {
         const med = gaps.slice().sort((x, y) => x - y)[gaps.length >> 1];
-        if (med > 125) { finish(); return; }
+        if (med > 250) { finish(); return; }
       }
       try {
         update(t);
@@ -767,6 +767,5 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     } else html.classList.remove('intro-on', 'intro-running', 'intro-text-ready');
   }
 
-  try { sessionStorage.setItem('aen-intro-seen', '1'); localStorage.setItem('aen-intro-at', String(Date.now())); } catch (e) { /* private mode */ }
-  withTimeout(main(), 9000).catch(() => { if (started) finish(); else fallback(); });
+  withTimeout(main(), 12000).catch(() => { if (started) finish(); else fallback(); });
 })();
