@@ -97,6 +97,18 @@ the site again (or ask Claude). The old n8n workflows and data tables are no lon
 
 For each set, the website adds up the MRP of the items inside it. When the set costs less, it shows that total crossed out with "Save NPR …" on the card, the product page and the cart. These are real savings worked out from MRP, so they update by themselves when MRP changes. A set that is not cheaper than its items (for example The Fame Set) shows no saving.
 
+## Fonts and type sizes
+
+- Two fonts: **Cormorant Garamond** for headings and product names, **Jost** for everything else. Nepali letters use
+  **Noto Serif / Noto Sans Devanagari** automatically.
+- Every size, weight, line height and letter spacing is a token at the top of `css/style.css`
+  (`--fs-display`, `--fs-h1` … `--fs-2xs`, `--fw-…`, `--lh-…`). Change a token there and every matching heading or
+  text on the site changes with it. Don't type new sizes into individual rules.
+- Order of importance: display (home title) → h1 (page and product titles) → h2 (section titles) → h3 (panel titles)
+  → h4 (product and category names) → lead → body → small text.
+- Nepali gets slightly smaller headings with more line spacing (one block in the CSS); product names stay in the
+  Latin sizes because they are written in English letters.
+
 ## Change words or the Nepali translation: `js/i18n.js`
 
 The English words are in the HTML pages; the Nepali words and the Nepali product descriptions are in `js/i18n.js`. Find the sentence there and edit it. Prices show as `रु.` with Nepali digits in Nepali mode. WhatsApp orders always arrive in English so they are easy to read.
