@@ -41,18 +41,13 @@ window.STORE = {
   // Example: { title: "Dermatest (Germany)", text: "The Fame line was tested...", logo: "images/certificates/dermatest.png" }
   certificates: [],
 
-  // n8n automations (Atomy Essence workflows). Leave "" to switch a feature off.
-  mrpFeed: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-mrp",
-  reviewsFeed: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-reviews",
-  reviewSubmit: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-review",
-  skinAi: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-skin",
-  newsletterSubmit: "https://nexaflownp.app.n8n.cloud/webhook/atomy-essence-newsletter",
-
-  // Newsletter sign-ups are saved by n8n (newsletterSubmit above, data table "Atomy Newsletter").
-  // Optional alternative: a Google Form (used only if newsletterSubmit is empty). Without either,
-  // sign-ups are sent to you on WhatsApp.
-  newsletter: {
-    formAction: "", // e.g. "https://docs.google.com/forms/d/e/XXXXXXXX/formResponse"
-    emailField: ""  // e.g. "entry.1234567890"
-  }
+  // Customer reviews shown on product pages (newest first, with the average star rating).
+  // Customers send reviews to your WhatsApp from the product page. Copy the ones that say
+  // "You may show this review on your website" into this list. Only add real reviews.
+  //   product: the product id from js/products.js (e.g. "aqua-cream")
+  //   rating: 1 to 5   ·   date: "YYYY-MM-DD"   ·   city and photos are optional
+  //   photos: up to 2 files in images/reviews/ (e.g. "images/reviews/sita-1.jpg")
+  reviews: [
+    // { product: "aqua-cream", name: "Sita", city: "Lalitpur", rating: 5, date: "2026-12-07", text: "Light and fresh. My skin feels soft all day.", photos: [] },
+  ]
 };

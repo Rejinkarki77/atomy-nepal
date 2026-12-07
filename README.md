@@ -1,16 +1,18 @@
 # Atomy Essence Nepal: website
 
-A fast static website: plain HTML, CSS and JavaScript, with no build step and no database.
+A fast static website: plain HTML, CSS and JavaScript, with no build step, no database and no outside services.
+Everything (cart, routine finder, reviews) runs in the visitor's browser; orders, reviews and offer sign-ups
+arrive on your WhatsApp.
 Pages: `index.html` (home), `shop.html`, `product.html?id=…`, `cart.html`, `about.html`.
 Every page works in English and Nepali (the EN / ने button in the header).
 
 ## Privacy and search
 
-- `privacy.html` explains, in English and Nepali, what the site collects (orders, reviews, newsletter, AI photo check).
+- `privacy.html` explains, in English and Nepali, what the site collects (WhatsApp orders, reviews, offers list, routine finder).
   Keep it in step if you add new features.
 - `sitemap.xml` lists every page and product. Add the site to Google Search Console and submit
   `https://rejinkarki77.github.io/atomy-nepal/sitemap.xml` there. Product pages also carry structured data
-  (name, photo, brand, MRP in NPR) for Google.
+  (name, photo, brand, MRP in NPR, and star rating once you add reviews) for Google.
 - `404.html` is the friendly "page not found" page GitHub Pages shows for wrong addresses.
 
 ## Put it online
@@ -18,7 +20,7 @@ Every page works in English and Nepali (the EN / ने button in the header).
 Upload the whole folder to any static host, for example Netlify (drag and drop the folder),
 Cloudflare Pages, GitHub Pages, or your own web hosting's `public_html`. Don't upload the `tools/` folder or this README.
 
-If you change the website's address, nothing else needs changing: the n8n automations accept requests from any address.
+If you move the site to a new address, the addresses in `sitemap.xml` and each page's canonical link need updating (ask Claude).
 
 ## Home intro animation (3D Aqua Cream)
 
@@ -37,7 +39,6 @@ It is not shown when the device's "reduce motion" accessibility setting is on, o
   `cd tools/hero-intro && npm install && npm run build` (writes `js/hero-intro.js`).
 - **Safe by design:** people who turn off motion in their device settings, browsers without WebGL, or a slow/failed load
   get the normal hero. The loader can never stay up for more than a few seconds.
-- The intro does not wait for the n8n price feed; prices load in the background as usual.
 - **The cream pour is rendered in Blender** (Cycles): 60 transparent frames (24 per second) in `images/intro/cream/` (half-size copies for phones in `images/intro/cream-s/`) that sit exactly on
   the 3D jar while it is filled. If they cannot load in time, a simpler real-time cream is used instead.
   To re-render (for example to change the look of the cream):
@@ -59,56 +60,38 @@ Anything left empty (`""` or `[]`) is simply hidden on the website.
 | `facialVideo` | Video for the Free facial section: a YouTube link, or a file in the site such as `videos/facial.mp4`. |
 | `tiktokVideos` | List of TikTok videos. Each `{ url, thumb, title }`: tapping it opens that exact video on TikTok. `thumb` is optional (a picture in `images/tiktok/`). The section stays hidden until at least one is added. |
 | `certificates` | Extra certificates (for example the German Dermatest certificate): `{ title, text, logo }`. They appear under "Awards and certificates" on the About page. Put logos in `images/certificates/`. |
-| `newsletterSubmit` | n8n address that saves newsletter sign-ups in the data table **Atomy Newsletter** (already set up). |
-| `newsletter` | Optional Google Form instead of n8n (used only if `newsletterSubmit` is empty). |
-| `mrpFeed`, `reviewsFeed`, `reviewSubmit`, `skinAi` | n8n automations (below). Empty = that feature is switched off. |
+| `reviews` | Customer reviews shown on product pages (see **Reviews** below). |
 
-## Newsletter
+## Offers on WhatsApp (replaces the email newsletter)
 
-Sign-ups are saved by the n8n workflow **Atomy Essence · Newsletter sign-ups** in the data table **Atomy Newsletter**
-(email, language, page). Repeat sign-ups and bots are filtered out. Export the table from n8n to send emails.
+The home page has a "New arrivals and offers on WhatsApp" panel. **Join on WhatsApp** opens a ready-made message
+("Please add me to your WhatsApp list for new arrivals and offers") to the `whatsapp` number. Save those contacts
+(for example in a WhatsApp Business label or broadcast list) and send them restocks and offers. Remove anyone who asks.
 
-### Optional: Google Sheet instead (5 minutes)
+## Reviews (on WhatsApp, you choose what is shown)
 
-1. Go to forms.google.com and create a blank form with one **Short answer** question called `Email`.
-2. In the **Responses** tab, click **Link to Sheets**. Sign-ups will land in that sheet.
-3. Click **⋮ → Get pre-filled link**, type `test@test.com` in the Email box, click **Get link** and copy it.
-   It looks like `https://docs.google.com/forms/d/e/1FAIpQL.../viewform?usp=pp_url&entry.123456789=test@test.com`.
-4. In `js/config.js` set:
-   - `formAction`: the link up to `/viewform`, with `viewform` replaced by `formResponse`
-     (e.g. `https://docs.google.com/forms/d/e/1FAIpQL.../formResponse`)
-   - `emailField`: the `entry.123456789` part.
+- Every product page has a **Reviews** section. **Write a review** asks for stars, first name, city (optional) and a few
+  words, then opens WhatsApp with the review ready to send. Customers can attach photos in WhatsApp.
+- The message ends with either "You may show this review on your website" or "Please do not show this review".
+- To show a review, add it to `reviews` in `js/config.js`, for example:
+  `{ product: "aqua-cream", name: "Sita", city: "Lalitpur", rating: 5, date: "2026-12-07", text: "Light and fresh.", photos: [] }`
+  For photos, put the files in `images/reviews/` and list them, e.g. `photos: ["images/reviews/sita-1.jpg"]` (up to 2).
+- The product page then shows the stars, the average and the count, newest first, and Google gets the star rating.
+  Only add real reviews from real customers.
 
-Or send Claude the pre-filled link and it can fill these in.
+## Routine finder (replaces the AI photo check)
 
-## Change MRP with n8n (no code)
+- Home page section "Find your routine in 30 seconds": skin type, main concern, quick or complete routine, plus
+  optional hair, make-up base or vitamins. It suggests products from the shop with a short reason for each, always
+  including sun protection, with **Add all to cart** and **Ask us on WhatsApp** (sends the answers and suggestions).
+- It runs entirely in the browser: no photo, no AI service, nothing is sent unless the customer taps WhatsApp.
+- The rules are at the top of the "Routine finder" part of `js/app.js` (`FINDER_FULL`, `FINDER_SIMPLE`, `FINDER_EXTRAS`),
+  and the reasons are the `finder.why.…` lines in `js/i18n.js` (English and Nepali).
 
-Prices on the website come live from your n8n account:
+## Prices
 
-- **Update MRP form**: https://nexaflownp.app.n8n.cloud/form/atomy-essence-update-mrp
-  Log in to n8n, pick the item, type the new MRP, and press **Save MRP**. Only people logged in to your n8n can use it.
-- Pages show straight away with the last known MRP; each visitor's browser re-checks n8n at most once an hour and
-  updates the prices on the page if they changed. New visitors always get the latest MRP.
-- Every change is recorded in the n8n data table **Atomy Price Changes**: old MRP, new MRP, who changed it and when.
-- All MRPs live in the n8n data table **Atomy Price List**. You can also edit a price there directly.
-- n8n workflows: **Atomy Essence · Update MRP form** and **Atomy Essence · Website MRP feed**. Both must stay active (published).
-- If n8n is ever unreachable, the website shows the prices written in `js/products.js`, so the shop keeps working.
-  After a big price change, ask Claude to copy the new MRPs into `js/products.js` too.
-
-## Reviews with photos (n8n + Gmail approval)
-
-- Every product page has a **Reviews** section. Customers give 1 to 5 stars, a short review, up to 2 photos, and tick a consent box.
-- Photos are shrunk in the customer's browser before sending.
-- Each new review is emailed to **atomyessencenepal@gmail.com** with **Approve review** and **Decline** buttons. Nothing appears on the website until you approve it.
-- Approved reviews show on that product with the photos; tapping a photo opens it large.
-- n8n workflows: **Atomy Essence · Reviews: submit and approve** and **Atomy Essence · Reviews: feed and photos**. Reviews are stored in the n8n data table **Atomy Reviews**; change a review's `status` from `approved` to anything else (for example `hidden`) to take it off the website.
-
-## AI skin suggestions (n8n + Google Gemini)
-
-- Home page section "Find your routine with AI": the customer takes or uploads a selfie, ticks the consent box, and gets 2 to 4 product suggestions from your shop with a short reason, in about 15 seconds.
-- The photo is used once and not saved (n8n execution saving is switched off for this workflow).
-- It never diagnoses; it only describes what it sees and always includes sun protection. Limits: 6 tries per hour per visitor and 300 per day overall, to protect your Gemini quota.
-- n8n workflow: **Atomy Essence · AI skin suggestions**.
+Prices come only from `js/products.js` (no outside price feed). To change an MRP, edit the number there and upload
+the site again (or ask Claude). The old n8n workflows and data tables are no longer used by the website.
 
 ## Combo savings
 

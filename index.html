@@ -20,13 +20,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Jost:wght@400;500&amp;family=Noto+Sans+Devanagari:wght@400;500&amp;family=Noto+Serif+Devanagari:wght@500;600&amp;display=swap">
-<link rel="stylesheet" href="css/style.css?v=1709bff8">
+<link rel="stylesheet" href="css/style.css?v=d318c112">
 <link rel="preload" as="image" href="images/hero-scene.webp">
 <link rel="preload" as="image" href="images/hero-product.webp" imagesrcset="images/hero-product-420.webp 420w, images/hero-product.webp 840w" imagesizes="(min-width: 900px) 314px, 219px">
-<script src="js/config.js?v=ea9b77c7" defer></script>
+<script src="js/config.js?v=cdfd0f87" defer></script>
 <script src="js/products.js?v=e5b6aee6" defer></script>
-<script src="js/i18n.js?v=22acd9d9" defer></script>
-<script src="js/app.js?v=262ed81d" defer></script>
+<script src="js/i18n.js?v=45bfd401" defer></script>
+<script src="js/app.js?v=6b3cef14" defer></script>
 </head>
 <body data-page="home">
 <div class="intro-loader" aria-hidden="true">
@@ -154,25 +154,57 @@
     </div>
   </section>
 
-  <section class="section section--flush-top" id="ai-skin" aria-labelledby="ai-title" hidden>
+  <section class="section section--flush-top" id="routine-finder" aria-labelledby="finder-title">
     <div class="container">
       <div class="ai-panel" data-reveal>
         <div class="ai-copy">
-          <h2 id="ai-title" data-i18n="ai.title">Find your routine with AI</h2>
-          <p data-i18n="ai.line">Take or upload a selfie and get product suggestions for your skin in about 15 seconds.</p>
-          <form class="ai-form" id="ai-form" novalidate>
-            <label class="ai-drop" for="ai-file">
-              <span class="ai-preview" data-ai-preview><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
-              <span class="ai-drop-text" data-i18n="ai.choose">Choose or take a photo</span>
-            </label>
-            <input id="ai-file" name="photo" type="file" accept="image/*" class="sr-only">
-            <label class="consent"><input type="checkbox" name="consent" id="ai-consent"> <span data-i18n="ai.consent">I agree to send this photo to Google's Gemini AI for a one-time skin check. We do not save it. I am 18 or older.</span> <a href="privacy.html#ai" data-i18n="ai.privacy">How we handle it</a></label>
-            <button class="btn btn-lg btn-block" type="submit" data-i18n="ai.submit">Get my suggestions</button>
-            <p class="form-note" id="ai-note" role="status" aria-live="polite"></p>
-          </form>
-          <p class="fine" data-i18n="ai.disclaimer">Suggestions only, not medical advice. For a skin condition, please see a dermatologist.</p>
+          <h2 id="finder-title" data-i18n="finder.title">Find your routine in 30 seconds</h2>
+          <p data-i18n="finder.line">Answer three quick questions and we'll pick Atomy products for your skin. Your answers stay on your device.</p>
         </div>
-        <div class="ai-result" id="ai-result" hidden></div>
+        <form class="finder-form" id="finder-form" novalidate>
+          <fieldset class="finder-q">
+            <legend data-i18n="finder.q1">1. Your skin type</legend>
+            <div class="finder-opts">
+              <label class="finder-opt"><input type="radio" name="skin" value="dry" class="sr-only"><span data-i18n="finder.skin.dry">Dry</span></label>
+              <label class="finder-opt"><input type="radio" name="skin" value="oily" class="sr-only"><span data-i18n="finder.skin.oily">Oily</span></label>
+              <label class="finder-opt"><input type="radio" name="skin" value="combination" class="sr-only"><span data-i18n="finder.skin.combination">Combination</span></label>
+              <label class="finder-opt"><input type="radio" name="skin" value="normal" class="sr-only"><span data-i18n="finder.skin.normal">Normal</span></label>
+              <label class="finder-opt"><input type="radio" name="skin" value="sensitive" class="sr-only"><span data-i18n="finder.skin.sensitive">Sensitive</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="finder-q">
+            <legend data-i18n="finder.q2">2. What you'd most like to improve</legend>
+            <div class="finder-opts">
+              <label class="finder-opt"><input type="radio" name="concern" value="dry" class="sr-only"><span data-i18n="finder.concern.dry">Dryness</span></label>
+              <label class="finder-opt"><input type="radio" name="concern" value="tone" class="sr-only"><span data-i18n="finder.concern.tone">Dark spots & dull tone</span></label>
+              <label class="finder-opt"><input type="radio" name="concern" value="acne" class="sr-only"><span data-i18n="finder.concern.acne">Breakouts</span></label>
+              <label class="finder-opt"><input type="radio" name="concern" value="lines" class="sr-only"><span data-i18n="finder.concern.lines">Fine lines & firmness</span></label>
+              <label class="finder-opt"><input type="radio" name="concern" value="basic" class="sr-only"><span data-i18n="finder.concern.basic">Just the basics</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="finder-q">
+            <legend data-i18n="finder.q3">3. How many steps suit you?</legend>
+            <div class="finder-opts">
+              <label class="finder-opt"><input type="radio" name="routine" value="simple" class="sr-only"><span data-i18n="finder.routine.simple">Quick & simple</span></label>
+              <label class="finder-opt"><input type="radio" name="routine" value="full" class="sr-only"><span data-i18n="finder.routine.full">Complete routine</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="finder-q">
+            <legend data-i18n="finder.q4">4. Anything else? (optional)</legend>
+            <div class="finder-opts">
+              <label class="finder-opt"><input type="checkbox" name="extras" value="hairfall" class="sr-only"><span data-i18n="finder.extras.hairfall">Hair fall & scalp</span></label>
+              <label class="finder-opt"><input type="checkbox" name="extras" value="hairdry" class="sr-only"><span data-i18n="finder.extras.hairdry">Dry or damaged hair</span></label>
+              <label class="finder-opt"><input type="checkbox" name="extras" value="base" class="sr-only"><span data-i18n="finder.extras.base">Make-up base</span></label>
+              <label class="finder-opt"><input type="checkbox" name="extras" value="wellness" class="sr-only"><span data-i18n="finder.extras.wellness">Daily vitamins</span></label>
+            </div>
+          </fieldset>
+          <div class="finder-submit">
+            <button class="btn btn-lg" type="submit" data-i18n="finder.submit">Show my routine</button>
+            <p class="form-note" id="finder-note" role="status" aria-live="polite"></p>
+          </div>
+        </form>
+        <div class="ai-result" id="finder-result" hidden></div>
+        <p class="fine finder-fine" data-i18n="finder.disclaimer">Suggestions only, not medical advice. For a skin condition, please see a dermatologist.</p>
       </div>
     </div>
   </section>
@@ -240,18 +272,14 @@
     </div>
   </section>
 
-  <section class="section section--flush-top" aria-labelledby="news-title">
+  <section class="section section--flush-top" id="offers" aria-labelledby="news-title">
     <div class="container">
       <div class="newsletter-panel" data-reveal>
-        <h2 id="news-title" data-i18n="news.title">Calm notes, once a month</h2>
-        <p data-i18n="news.line">New arrivals, restocks and simple skin care tips. No spam, ever.</p>
-        <form class="newsletter-form" id="newsletter-form" novalidate>
-          <label class="sr-only" for="newsletter-email" data-i18n="news.label">Email address</label>
-          <input id="newsletter-email" name="email" type="email" autocomplete="email" placeholder="Your email address" data-i18n-attr="placeholder:news.placeholder" required>
-          <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
-          <button class="btn btn-lg" type="submit" data-i18n="news.submit">Subscribe</button>
-        </form>
-        <p class="form-note" id="newsletter-note" role="status" aria-live="polite"></p>
+        <h2 id="news-title" data-i18n="offers.title">New arrivals and offers on WhatsApp</h2>
+        <p data-i18n="offers.line">Be first to hear about restocks, new products and special offers. One tap sends us your request; ask us to stop any time.</p>
+        <div class="offers-cta">
+          <a class="btn btn-lg" id="offers-join" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.91-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.42-.08-.12-.28-.2-.57-.34zM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88zm8.41-18.3A11.81 11.81 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.42z"/></svg><span data-i18n="offers.join">Join on WhatsApp</span></a>
+        </div>
       </div>
     </div>
   </section>

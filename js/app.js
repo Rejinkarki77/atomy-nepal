@@ -94,7 +94,6 @@
   const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
   const ICON_SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
   const ICON_STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-  const ICON_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   const ICON_WA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.91-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.42-.08-.12-.28-.2-.57-.34zM12.05 21.79h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.89 9.88zm8.41-18.3A11.81 11.81 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.42z"/></svg>';
 
   /* ---------- Storage (falls back to memory if the browser blocks it) ---------- */
@@ -181,53 +180,6 @@
     if (e.key === CART_KEY) { cart.load(); cartChanged(); }
   });
 
-  /* ---------- Live MRP from n8n ---------- */
-
-  const MRP_CACHE_KEY = "aen-mrp-v1";
-  const MRP_FRESH_FOR = 60 * 60 * 1000; // re-check n8n at most once an hour per visitor (keeps n8n runs low)
-
-  function applyMrp(map) {
-    if (!map || typeof map !== "object") return;
-    PRODUCTS.forEach((p) => p.options.forEach((o) => {
-      const v = Number(map[`${p.id}/${o.id}`]);
-      if (Number.isFinite(v) && v > 0) o.price = v;
-    }));
-  }
-
-  function fetchMrp(url) {
-    return fetch(url, { headers: { Accept: "application/json" } })
-      .then((res) => { if (!res.ok) throw new Error(`MRP feed HTTP ${res.status}`); return res.json(); })
-      .then((data) => {
-        if (!data || !data.mrp || !Object.keys(data.mrp).length) throw new Error("MRP feed empty");
-        storage.set(MRP_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), mrp: data.mrp }));
-        return data.mrp;
-      });
-  }
-
-  // Products show straight away with the last known MRP (or the built-in list); fresh MRP from n8n is
-  // fetched in the background and, if anything changed, the prices on the page update in place.
-  let mrpCached = null;
-  try { mrpCached = JSON.parse(storage.get(MRP_CACHE_KEY) || "null"); } catch (e) { mrpCached = null; }
-  if (mrpCached && mrpCached.mrp) applyMrp(mrpCached.mrp);
-
-  const priceRefreshers = [];
-  const priceKey = () => PRODUCTS.map((p) => p.options.map((o) => o.price).join(",")).join(";");
-  function repaintPrices() {
-    priceRefreshers.forEach((fn) => { try { fn(); } catch (e) { /* keep going */ } });
-    $$(".card[data-product]").forEach((c) => cardSetOption(c, c.dataset.opt));
-    cartChanged();
-  }
-  function refreshMrp() {
-    const url = STORE.mrpFeed;
-    if (!url) return;
-    if (mrpCached && mrpCached.mrp && Date.now() - mrpCached.savedAt < MRP_FRESH_FOR) return;
-    fetchMrp(url).then((mrp) => {
-      const before = priceKey();
-      applyMrp(mrp);
-      if (priceKey() !== before) repaintPrices();
-    }).catch(() => { /* keep the prices already shown */ });
-  }
-
   /* ---------- Toast, fly-to-cart, badge bump ---------- */
 
   let toastEl, toastTimer;
@@ -292,10 +244,12 @@
 
   /* ---------- Product card ---------- */
 
-  function cardHTML(p, extra) {
-    const d = defaultOption(p);
+  function cardHTML(p, extra, optId) {
+    const d = optionOf(p, optId) || defaultOption(p);
     let sub;
-    if (p.type === "set") {
+    if (p.type === "set" && !Array.isArray(d.includes)) {
+      sub = `<p class="card-sub card-sub--item">${esc([optName(d), optDetail(d)].filter(Boolean).join(" · "))}</p>`;
+    } else if (p.type === "set") {
       sub = `<p class="card-sub">${esc(t("card.sub.set"))}</p>`;
     } else if (p.type === "shade") {
       sub = `<div class="swatches" role="radiogroup" aria-label="${esc(t("card.shade", { name: p.name }))}">${p.options.map((o) =>
@@ -562,49 +516,18 @@
       </a>`;
     }).join("");
 
-    initNewsletter();
+    initOffers();
     initFacial();
-    initSkinAi();
+    initFinder();
     initTikTok();
   }
 
-  function initNewsletter() {
-    const form = $("#newsletter-form");
-    if (!form) return;
-    const note = $("#newsletter-note");
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!form.checkValidity()) { form.reportValidity(); return; }
-      const email = form.elements.email.value.trim();
-      const cfg = STORE.newsletter || {};
-      const button = $("button", form);
-      button.disabled = true;
-      if (isHttps(STORE.newsletterSubmit)) {
-        // saved in the n8n data table "Atomy Newsletter"
-        try {
-          await postJSON(STORE.newsletterSubmit, { email, lang: I.lang, page: document.body.dataset.page || "", website: form.elements.website ? form.elements.website.value : "" }, 20000);
-          form.reset();
-          note.textContent = t("news.thanks");
-        } catch (err) {
-          note.textContent = (err && err.fromServer && err.message) || t("news.error");
-        }
-      } else if (cfg.formAction && cfg.emailField) {
-        try {
-          // Google Forms accepts a plain form post; "no-cors" means we can't read the reply, which is fine.
-          await fetch(cfg.formAction, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [cfg.emailField]: email }) });
-          form.reset();
-          note.textContent = t("news.thanks");
-        } catch (err) {
-          note.textContent = t("news.error");
-        }
-      } else {
-        // Newsletter not connected yet: send the sign-up on WhatsApp so it isn't lost.
-        window.open(waLink(`Hello ${STORE.name}! Please add me to your newsletter: ${email}`), "_blank", "noopener");
-        form.reset();
-        note.textContent = t("news.wa");
-      }
-      button.disabled = false;
-    });
+  // New arrivals and offers on WhatsApp: one tap opens a ready-made "please add me" message.
+  function initOffers() {
+    const join = $("#offers-join");
+    if (!join) return;
+    if (!waNumber()) { $("#offers").hidden = true; return; }
+    join.href = waLink(`Hello ${STORE.name}! Please add me to your WhatsApp list for new arrivals and offers.`);
   }
 
   /* ---------- Free facial: video and booking on WhatsApp ---------- */
@@ -668,108 +591,107 @@
     });
   }
 
-  /* ---------- Photo helpers (resize in the browser before upload) ---------- */
+  /* ---------- Routine finder: a short quiz that runs entirely in the browser ---------- */
 
-  function resizeImage(file, max, quality) {
-    return new Promise((resolve, reject) => {
-      if (!file || !/^image\//.test(file.type || "image/")) { reject(new Error("not an image")); return; }
-      const url = URL.createObjectURL(file);
-      const im = new Image();
-      im.onload = () => {
-        const scale = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
-        const w = Math.max(1, Math.round(im.naturalWidth * scale));
-        const h = Math.max(1, Math.round(im.naturalHeight * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(im, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("could not decode")); };
-      im.src = url;
-    });
-  }
+  // Answer keys -> picks. A pick is "productId" or "productId/optionId".
+  const FINDER_FULL = { dry: "absolute-set", tone: "absolute-snow-set", acne: "acne-set", lines: "absolute-set", basic: "the-fame-set" };
+  const FINDER_SIMPLE = {
+    dry: ["hydra-brightening-set/hydra-brightening-cream"],
+    tone: ["absolute-snow-set/dark-spot-corrector", "hydra-brightening-set/capsule-essence"],
+    acne: ["acne-set/foam-cleanser", "acne-set/spot-solution"],
+    lines: ["absolute-set/ampoule", "absolute-set/eye-complex"],
+    basic: []
+  };
+  const FINDER_EXTRAS = { hairfall: "root-vital-set", hairdry: "hair-essential-oil", base: "gold-collagen-cushion", wellness: "pro-packed-tamin" };
+  // English labels for the WhatsApp message (messages always arrive in English).
+  const FINDER_EN = {
+    skin: { dry: "Dry", oily: "Oily", combination: "Combination", normal: "Normal", sensitive: "Sensitive" },
+    concern: { dry: "Dryness", tone: "Dark spots and dull tone", acne: "Breakouts", lines: "Fine lines and firmness", basic: "Just the basics" },
+    routine: { simple: "Quick and simple", full: "Complete routine" },
+    extras: { hairfall: "Hair fall and scalp", hairdry: "Dry or damaged hair", base: "Make-up base", wellness: "Daily vitamins" }
+  };
 
-  // POST as text/plain so the browser sends it straight away (no CORS preflight).
-  async function postJSON(url, data, ms) {
-    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : 0;
-    try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(data), signal: ctrl ? ctrl.signal : undefined });
-      let body = null;
-      try { body = await res.json(); } catch (e) { body = null; }
-      if (res.ok && body && body.ok !== false) return { ok: true, body };
-      throw Object.assign(new Error((body && body.error) || ""), { fromServer: true });
-    } finally {
-      clearTimeout(timer);
+  function finderPicks(a) {
+    const picks = [];
+    const add = (key) => { if (key && byId[key.split("/")[0]] && !picks.includes(key)) picks.push(key); };
+    const sensitive = a.skin === "sensitive";
+    const oily = a.skin === "oily" || a.skin === "combination";
+    if (a.routine === "full") {
+      // Sensitive skin: the gentle Fame routine, unless the concern needs a targeted set.
+      add(sensitive && ["dry", "lines", "basic"].includes(a.concern) ? "the-fame-set" : FINDER_FULL[a.concern]);
+      if (oily && a.concern !== "acne") add("evening-set/foam-cleanser");
+    } else {
+      FINDER_SIMPLE[a.concern].forEach(add);
+      if (sensitive) add("the-fame-set/barrier-cream");
+      else if (a.skin === "dry") add("hydra-brightening-set/hydra-brightening-cream");
+      else add("aqua-cream");
+      if (oily && a.concern !== "acne") add("evening-set/foam-cleanser");
     }
+    add(sensitive ? "sun-stick/derma-calming" : "sunscreen/absolute"); // sun care belongs in every routine
+    a.extras.forEach((x) => add(FINDER_EXTRAS[x]));
+    return picks.map((key) => {
+      const [pid, oid] = key.split("/");
+      const p = byId[pid];
+      return { key, p, o: optionOf(p, oid) || defaultOption(p) };
+    });
   }
 
-  /* ---------- AI skin suggestions ---------- */
+  function initFinder() {
+    const form = $("#finder-form");
+    if (!form) return;
+    const note = $("#finder-note");
+    const result = $("#finder-result");
+    let picks = [];
+    let answers = null;
 
-  function initSkinAi() {
-    const section = $("#ai-skin");
-    if (!section || !isHttps(STORE.skinAi)) return;
-    section.hidden = false;
-    const form = $("#ai-form");
-    const file = $("#ai-file");
-    const preview = $("[data-ai-preview]");
-    const dropText = $(".ai-drop-text", form);
-    const note = $("#ai-note");
-    const result = $("#ai-result");
-    const button = $('button[type="submit"]', form);
-    let photo = "";
-
-    file.addEventListener("change", async () => {
-      const f = file.files && file.files[0];
-      if (!f) return;
-      note.textContent = "";
-      try {
-        photo = await resizeImage(f, 768, 0.82);
-        preview.innerHTML = `<img src="${photo}" alt="">`;
-        preview.classList.add("has-photo");
-        dropText.textContent = t("ai.change");
-      } catch (e) {
-        photo = "";
-        note.textContent = t("ai.badPhoto");
-      }
-    });
-
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
-      if (!photo) { note.textContent = t("ai.needPhoto"); file.focus(); return; }
-      if (!$("#ai-consent").checked) { note.textContent = t("ai.needConsent"); $("#ai-consent").focus(); return; }
-      button.disabled = true;
-      form.classList.add("is-busy");
-      note.textContent = t("ai.working");
-      result.hidden = true;
-      try {
-        const res = await postJSON(STORE.skinAi, { consent: true, lang: I.lang, image: photo }, 60000);
-        renderSkinResult(result, res.body);
-        note.textContent = "";
-        result.hidden = false;
-        observeReveal(result);
-        result.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "nearest" });
-      } catch (err) {
-        note.textContent = (err && err.fromServer && err.message) || t("ai.error");
-      } finally {
-        button.disabled = false;
-        form.classList.remove("is-busy");
+      const val = (n) => (form.elements[n] && form.elements[n].value) || "";
+      answers = { skin: val("skin"), concern: val("concern"), routine: val("routine"), extras: $$('input[name="extras"]:checked', form).map((i) => i.value) };
+      const missing = ["skin", "concern", "routine"].find((k) => !answers[k]);
+      if (missing) {
+        note.textContent = t("finder.need");
+        $(`input[name="${missing}"]`, form).focus();
+        return;
       }
+      note.textContent = "";
+      picks = finderPicks(answers);
+      const priced = picks.filter((x) => hasPrice(x.o));
+      result.innerHTML = `<h3>${esc(t("finder.resultTitle"))}</h3>
+        <p class="ai-summary">${esc(t("finder.summary", { skin: t("finder.s." + answers.skin), concern: t("finder.c." + answers.concern) }))}</p>
+        <div class="ai-picks">${picks.map((x) => cardHTML(x.p, `<p class="ai-why">${esc(t("finder.why." + x.key))}</p>`, x.o.id)).join("")}</div>
+        <div class="finder-actions">
+          ${priced.length ? `<button type="button" class="btn btn-lg" data-finder-all>${esc(t("finder.addAll", { n: digits(priced.length) }))}</button>` : ""}
+          <a class="btn btn-lg btn-ghost" data-finder-wa target="_blank" rel="noopener" href="${esc(finderWa())}">${ICON_WA}<span>${esc(t("finder.ask"))}</span></a>
+        </div>`;
+      result.hidden = false;
+      $$("[data-reveal], [data-reveal-stagger]", result).forEach(observeReveal);
+      result.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
     });
-  }
 
-  function renderSkinResult(box, data) {
-    const picks = (Array.isArray(data.suggestions) ? data.suggestions : []).filter((s) => s && byId[s.id]);
-    const obs = Array.isArray(data.observations) ? data.observations.filter(Boolean) : [];
-    box.innerHTML = `<h3>${esc(t("ai.resultTitle"))}</h3>
-      ${data.summary ? `<p class="ai-summary">${esc(data.summary)}</p>` : ""}
-      ${obs.length ? `<ul class="ai-obs">${obs.map((o) => `<li>${esc(o)}</li>`).join("")}</ul>` : ""}
-      <div class="ai-picks">${picks.map((s) => cardHTML(byId[s.id], s.why ? `<p class="ai-why">${esc(s.why)}</p>` : "")).join("")}</div>`;
+    function finderWa() {
+      const lines = [
+        `Hello ${STORE.name}! I used the routine finder on your website.`,
+        `Skin: ${FINDER_EN.skin[answers.skin]}`,
+        `Concern: ${FINDER_EN.concern[answers.concern]}`,
+        `Routine: ${FINDER_EN.routine[answers.routine]}`
+      ];
+      if (answers.extras.length) lines.push(`Also: ${answers.extras.map((x) => FINDER_EN.extras[x]).join(", ")}`);
+      lines.push(`Suggested: ${picks.map((x) => x.p.name + (x.p.type === "set" && !Array.isArray(x.o.includes) ? ` (${x.o.name})` : "")).join(", ")}`);
+      lines.push("", "Could you help me choose?");
+      return waLink(lines.join("\n"));
+    }
+
+    result.addEventListener("click", (e) => {
+      const all = e.target.closest("[data-finder-all]");
+      if (!all) return;
+      const priced = picks.filter((x) => hasPrice(x.o));
+      priced.forEach((x) => cart.add(x.p.id, x.o.id, 1));
+      toast(`<span>${esc(t("finder.added", { n: digits(priced.length) }))}</span><a href="cart.html">${esc(t("toast.view"))}</a>`);
+      bumpBadge();
+      all.textContent = t("card.added");
+      all.classList.add("is-added");
+    });
   }
 
   /* ---------- TikTok videos: each thumbnail opens that exact video ---------- */
@@ -869,7 +791,6 @@
     });
 
     render();
-    priceRefreshers.push(render);
   }
 
   /* ---------- Product page ---------- */
@@ -944,6 +865,11 @@
         image: [new URL(img(p), location.href).href], description: `${p.line} ${p.about}`,
         brand: { "@type": "Brand", name: "Atomy" }, category: p.category
       };
+      const rv = reviewsFor(p.id);
+      if (rv.length) {
+        data.aggregateRating = { "@type": "AggregateRating", ratingValue: Math.round(rv.reduce((s, r) => s + Number(r.rating), 0) / rv.length * 10) / 10, reviewCount: rv.length };
+        data.review = rv.slice(0, 5).map((r) => ({ "@type": "Review", author: { "@type": "Person", name: r.name || "Customer" }, reviewRating: { "@type": "Rating", ratingValue: Number(r.rating), bestRating: 5 }, reviewBody: r.text, ...(r.date ? { datePublished: r.date } : {}) }));
+      }
       if (prices.length) {
         data.offers = prices.length > 1
           ? { "@type": "AggregateOffer", priceCurrency: "NPR", lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length }
@@ -1053,19 +979,6 @@
       }).observe(buyRow);
     }
 
-    priceRefreshers.push(() => {
-      $$(".option-row", root).forEach((row) => {
-        const o = optionOf(p, $("input", row).value);
-        if (o) $(".option-price", row).innerHTML = optionPriceHTML(p, o);
-      });
-      const det = $(".details", root);
-      if (det) {
-        det.outerHTML = detailsHTML(p);
-        $$(".details [data-reveal]", root).forEach((el) => el.classList.add("is-in"));
-      }
-      update();
-    });
-
     const related = PRODUCTS.filter((x) => x.id !== p.id && x.category === p.category);
     PRODUCTS.forEach((x) => { if (x.id !== p.id && x.bestSeller && !related.includes(x)) related.push(x); });
     $("#related-grid").innerHTML = related.slice(0, 4).map((x) => cardHTML(x)).join("");
@@ -1076,6 +989,8 @@
   }
 
   /* ---------- Reviews (product page) ---------- */
+  // Reviews live in js/config.js (STORE.reviews). Customers send new ones on WhatsApp; the owner adds
+  // the ones they are happy to show. Nothing is fetched from a server.
 
   function starsHTML(r) {
     const n = Math.max(0, Math.min(5, Math.round(Number(r) || 0)));
@@ -1084,33 +999,30 @@
     return `<span class="stars" role="img" aria-label="${esc(t("rv.avg", { avg: digits(n) }))}">${out}</span>`;
   }
 
+  const reviewsFor = (id) => (Array.isArray(STORE.reviews) ? STORE.reviews : [])
+    .filter((r) => r && r.product === id && r.text && Number(r.rating) >= 1 && Number(r.rating) <= 5);
+
   function reviewsHTML() {
-    if (!isHttps(STORE.reviewsFeed) && !isHttps(STORE.reviewSubmit)) return "";
     const stars = [1, 2, 3, 4, 5].map((n) => `<input type="radio" name="rating" value="${n}" id="rv-r${n}" class="sr-only"><label for="rv-r${n}" data-star="${n}">${ICON_STAR}<span class="sr-only">${esc(t("rv.stars", { n: digits(n) }))}</span></label>`).join("");
     return `<section class="section reviews" id="reviews" aria-labelledby="rv-title">
       <div class="container">
         <div class="reviews-head" data-reveal>
           <div>
             <h2 id="rv-title">${esc(t("rv.title"))}</h2>
-            <p class="rv-summary" data-rv-summary>${isHttps(STORE.reviewsFeed) ? esc(t("rv.loading")) : esc(t("rv.none"))}</p>
+            <p class="rv-summary" data-rv-summary>${esc(t("rv.none"))}</p>
           </div>
-          ${isHttps(STORE.reviewSubmit) ? `<button type="button" class="btn btn-ghost" data-rv-open aria-expanded="false" aria-controls="rv-form">${esc(t("rv.write"))}</button>` : ""}
+          ${waNumber() ? `<button type="button" class="btn btn-ghost" data-rv-open aria-expanded="false" aria-controls="rv-form">${esc(t("rv.write"))}</button>` : ""}
         </div>
-        ${isHttps(STORE.reviewSubmit) ? `<form class="rv-form" id="rv-form" hidden novalidate>
+        ${waNumber() ? `<form class="rv-form" id="rv-form" hidden novalidate>
           <fieldset class="rv-rate"><legend>${esc(t("rv.rating"))}</legend><div class="rv-stars-input" data-stars>${stars}</div></fieldset>
           <div class="field-row">
-            <div class="field"><label for="rv-name">${esc(t("rv.name"))}</label><input id="rv-name" name="name" maxlength="60" autocomplete="name" required></div>
+            <div class="field"><label for="rv-name">${esc(t("rv.name"))}</label><input id="rv-name" name="name" maxlength="60" autocomplete="given-name" required></div>
             <div class="field"><label for="rv-city">${esc(t("rv.city"))}</label><input id="rv-city" name="city" maxlength="60" autocomplete="address-level2"></div>
           </div>
           <div class="field"><label for="rv-text">${esc(t("rv.text"))}</label><textarea id="rv-text" name="text" rows="4" minlength="10" maxlength="1000" required></textarea></div>
-          <div class="field">
-            <label class="rv-photo-pick" for="rv-photos">${ICON_CAMERA}<span>${esc(t("rv.photos"))}</span></label>
-            <input id="rv-photos" name="photos" type="file" accept="image/*" multiple class="sr-only">
-            <div class="rv-thumbs" data-rv-thumbs></div>
-          </div>
-          <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
           <label class="consent"><input type="checkbox" name="consent"> <span>${esc(t("rv.consent"))}</span></label>
-          <button class="btn btn-lg" type="submit">${esc(t("rv.submit"))}</button>
+          <button class="btn btn-lg" type="submit">${ICON_WA}<span>${esc(t("rv.submit"))}</span></button>
+          <p class="fine">${esc(t("rv.photoTip"))}</p>
           <p class="form-note" data-rv-note role="status" aria-live="polite"></p>
         </form>` : ""}
         <ul class="rv-list" data-rv-list></ul>
@@ -1119,21 +1031,8 @@
     </section>`;
   }
 
-  async function getReviews(id) {
-    const key = "aen-rv-" + id;
-    try {
-      const c = JSON.parse(sessionStorage.getItem(key) || "null");
-      if (c && Date.now() - c.at < 30 * 60 * 1000) return c.data;
-    } catch (e) { /* no cache */ }
-    const url = STORE.reviewsFeed + (STORE.reviewsFeed.includes("?") ? "&" : "?") + "product=" + encodeURIComponent(id);
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error("reviews HTTP " + res.status);
-    const data = await res.json();
-    try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch (e) { /* too big for cache: fine */ }
-    return data;
-  }
-
-  const safePhoto = (src) => typeof src === "string" && (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src) || isHttps(src));
+  // Photos: files inside the site (images/reviews/...) or full https links.
+  const safePhoto = (src) => typeof src === "string" && (/^images\/[\w./-]+\.(jpe?g|png|webp)$/i.test(src) || isHttps(src));
 
   function formatDate(s) {
     const d = new Date(s);
@@ -1159,12 +1058,11 @@
     const more = $("[data-rv-more]", section);
     const SHOW = 6;
 
-    function render(data) {
-      const reviews = (data && Array.isArray(data.reviews) ? data.reviews : []).filter((r) => r && r.text);
-      if (!reviews.length) { summary.textContent = t("rv.none"); return; }
-      const avg = Number(data.average) || reviews.reduce((s, r) => s + (Number(r.rating) || 0), 0) / reviews.length;
+    const reviews = reviewsFor(p.id).slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    if (reviews.length) {
+      const avg = reviews.reduce((s, r) => s + Number(r.rating), 0) / reviews.length;
       const avgText = digits((Math.round(avg * 10) / 10).toFixed(1));
-      summary.innerHTML = `${starsHTML(avg)} <strong>${esc(t("rv.avg", { avg: avgText }))}</strong> · ${esc(counted(Number(data.count) || reviews.length, "rv.count1", "rv.count"))}`;
+      summary.innerHTML = `${starsHTML(avg)} <strong>${esc(t("rv.avg", { avg: avgText }))}</strong> · ${esc(counted(reviews.length, "rv.count1", "rv.count"))}`;
       list.innerHTML = reviews.map(reviewItemHTML).join("");
       $$(".rv-item", list).forEach((li, i) => { li.hidden = i >= SHOW; });
       more.hidden = reviews.length <= SHOW;
@@ -1173,20 +1071,6 @@
       $$(".rv-item", list).forEach((li) => { li.hidden = false; });
       more.hidden = true;
     });
-
-    // Load reviews only when the visitor scrolls near them (each load counts as an n8n run).
-    if (isHttps(STORE.reviewsFeed)) {
-      let started = false;
-      const load = () => {
-        if (started) return;
-        started = true;
-        getReviews(p.id).then(render).catch(() => { summary.textContent = t("rv.offline"); });
-      };
-      if ("IntersectionObserver" in window) {
-        const io = new IntersectionObserver((entries) => { if (entries.some((en) => en.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "600px 0px" });
-        io.observe(section);
-      } else load();
-    }
 
     // Photo lightbox
     const box = $("#lightbox");
@@ -1203,15 +1087,12 @@
       box.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".lightbox-close")) box.close(); });
     }
 
-    // Write a review
+    // Write a review: it opens WhatsApp with the review ready to send.
     const form = $("#rv-form");
     const open = $("[data-rv-open]", section);
     if (!form || !open) return;
     const note = $("[data-rv-note]", form);
-    const thumbs = $("[data-rv-thumbs]", form);
     const starWrap = $("[data-stars]", form);
-    const submit = $('button[type="submit"]', form);
-    let photos = [];
 
     open.addEventListener("click", () => {
       form.hidden = !form.hidden;
@@ -1224,44 +1105,27 @@
     starWrap.addEventListener("mouseover", (e) => { const l = e.target.closest("[data-star]"); if (l) paintStars(Number(l.dataset.star)); });
     starWrap.addEventListener("mouseleave", () => paintStars(Number(form.elements.rating.value) || 0));
 
-    $("#rv-photos", form).addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
-      note.textContent = files.length > 2 ? t("rv.tooMany") : "";
-      photos = [];
-      for (const f of files.slice(0, 2)) {
-        try {
-          let data = await resizeImage(f, 800, 0.72);
-          if (data.length > 390000) data = await resizeImage(f, 600, 0.6);
-          photos.push(data);
-        } catch (err) { note.textContent = t("rv.badPhoto"); }
-      }
-      thumbs.innerHTML = photos.map((src) => `<img src="${src}" alt="">`).join("");
-    });
-
-    form.addEventListener("submit", async (e) => {
+    form.addEventListener("submit", (e) => {
       e.preventDefault();
       const rating = Number(form.elements.rating.value);
       const name = form.elements.name.value.trim();
+      const city = form.elements.city.value.trim();
       const text = form.elements.text.value.trim();
       if (!(rating >= 1 && rating <= 5)) { note.textContent = t("rv.needStars"); $('input[name="rating"]', form).focus(); return; }
-      if (name.length < 2 || text.length < 10 || !form.elements.consent.checked) { note.textContent = t("rv.needAll"); return; }
-      submit.disabled = true;
-      note.textContent = t("rv.sending");
-      try {
-        const res = await postJSON(STORE.reviewSubmit, {
-          product_id: p.id, product_name: p.name, name, city: form.elements.city.value.trim(),
-          rating, text, photos, consent: true, website: form.elements.website.value
-        }, 30000);
-        form.reset();
-        photos = [];
-        thumbs.innerHTML = "";
-        paintStars(0);
-        note.textContent = t("rv.thanks");
-      } catch (err) {
-        note.textContent = (err && err.fromServer && err.message) || t("rv.error");
-      } finally {
-        submit.disabled = false;
-      }
+      if (name.length < 2 || text.length < 10) { note.textContent = t("rv.needAll"); return; }
+      const lines = [
+        `Hello ${STORE.name}! My review of ${p.name}:`,
+        `Rating: ${"★".repeat(rating)}${"☆".repeat(5 - rating)} (${rating}/5)`,
+        `Name: ${name}${city ? `, ${city}` : ""}`,
+        "",
+        text,
+        "",
+        form.elements.consent.checked ? "You may show this review on your website." : "Please do not show this review on the website."
+      ];
+      window.open(waLink(lines.join("\n")), "_blank", "noopener");
+      form.reset();
+      paintStars(0);
+      note.textContent = t("rv.thanks");
     });
   }
 
@@ -1427,7 +1291,6 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", resolve);
     else resolve();
   });
-  // Everything renders straight away; fresh prices follow in the background.
   domReady.then(() => {
     I.applyStatic();
     document.documentElement.classList.remove("i18n-pending");
@@ -1441,6 +1304,5 @@
     if (page === "shop") initShop();
     if (page === "product") initProduct();
     if (page === "cart") initCart();
-    refreshMrp();
   });
 })();
