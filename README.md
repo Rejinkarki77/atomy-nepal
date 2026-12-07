@@ -121,9 +121,19 @@ The English words are in the HTML pages; the Nepali words and the Nepali product
 ## Change products and prices: `js/products.js`
 
 - Prices are MRP in NPR, written without commas (`5200`).
+- **`price: 0` means the MRP is not known yet.** The product still shows, with "Price on request" and an
+  "Ask price" button that opens WhatsApp ("What is the price of …?") instead of "Add to cart". It only appears
+  under "Any price" in the shop filter. Right now this applies to Atomy Probiotics 10+, Atomy Root Vital Hair Care Set,
+  Atomy Protein Intensive Hair Care Set and Atomy Homme Hair Wax: put their MRP in to sell them normally.
+- Product names start with "Atomy", and the items inside a set use Atomy's official line names
+  (for example "Atomy Absolute CellActive Toner"). Shades and pack sizes stay as they are.
 - `bestSeller: true` puts a product in "Best sellers" on the home page (the first 4 are shown).
 - To add a product (for example a shampoo), copy an existing entry, give it a new `id`,
-  set `category: "hair-body"`, and add its photo (next section).
+  set `category: "hair-body"`, and add its photo (next section). Add its Nepali `line` and `about`
+  to `NE_PRODUCTS` in `js/i18n.js`, and its address to `sitemap.xml`.
+- The pages load `css/style.css` and the `js/` files with `?v=…` after the name. This stops browsers mixing an
+  old cached file with a new one. After editing a CSS or JS file, change that number in every `.html` page to
+  anything new (for example `?v=2`) so visitors get the new file straight away.
 
 ## Photos
 

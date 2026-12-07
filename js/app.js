@@ -57,6 +57,14 @@
   const catName = (c) => t("cat." + c.id);
   const catLine = (c) => t("catline." + c.id);
 
+  // price 0 (or missing) = MRP not known yet: show "Price on request" and an "Ask price" WhatsApp link.
+  const hasPrice = (o) => !!o && Number(o.price) > 0;
+  const priceText = (o) => (hasPrice(o) ? money(o.price) : t("price.ask"));
+  function askLink(p, o) {
+    const label = optionLabelEn(p, o);
+    return waLink(`Hello ${STORE.name}! What is the price of ${p.name}${label ? ` (${label})` : ""}?`);
+  }
+
   /* ---------- Combo savings: a full set versus buying the same items one by one ---------- */
 
   function setInfo(p) {
@@ -64,8 +72,9 @@
     const full = p.options.find((o) => Array.isArray(o.includes));
     if (!full) return null;
     const items = full.includes.map((id) => optionOf(p, id)).filter(Boolean);
-    const separate = items.reduce((s, o) => s + o.price, 0);
-    return { full, items, separate, saving: separate - full.price };
+    const separate = items.reduce((s, o) => s + (Number(o.price) || 0), 0);
+    const priced = hasPrice(full) && items.every(hasPrice);
+    return { full, items, separate, saving: priced ? separate - full.price : 0 };
   }
   // Only shown when the set really is cheaper than its items bought separately.
   function savingFor(p, o) {
@@ -73,6 +82,7 @@
     return s && s.full === o && s.saving > 0 ? s : null;
   }
   function priceHTML(p, o, withSave) {
+    if (!hasPrice(o)) return `<span class="price-ask">${esc(t("price.ask"))}</span>`;
     const s = savingFor(p, o);
     return `<span class="price-now">${money(o.price)}</span>` +
       (s ? `<s class="price-was"><span class="sr-only">${esc(t("price.sep"))}: </span>${money(s.separate)}</s>` : "") +
@@ -308,10 +318,16 @@
         ${extra || ""}
         <div class="card-foot">
           <span class="price" data-price>${priceHTML(p, d, true)}</span>
-          <button type="button" class="btn btn-sm" data-add aria-label="${esc(t("card.addLabel", { name: p.name }))}">${esc(t("card.add"))}</button>
+          ${cardButtonHTML(p, d)}
         </div>
       </div>
     </article>`;
+  }
+
+  function cardButtonHTML(p, o) {
+    return hasPrice(o)
+      ? `<button type="button" class="btn btn-sm" data-add aria-label="${esc(t("card.addLabel", { name: p.name }))}">${esc(t("card.add"))}</button>`
+      : `<a class="btn btn-sm" data-ask href="${esc(askLink(p, o))}" target="_blank" rel="noopener" aria-label="${esc(t("card.askLabel", { name: p.name }))}">${esc(t("card.ask"))}</a>`;
   }
 
   function cardSetOption(card, optId) {
@@ -321,6 +337,8 @@
     card.dataset.opt = o.id;
     const price = $("[data-price]", card);
     if (price) price.innerHTML = priceHTML(p, o, true);
+    const btn = $("[data-add], [data-ask]", card);
+    if (btn) btn.outerHTML = cardButtonHTML(p, o);
     const name = $("[data-opt-name]", card);
     if (name) name.textContent = o.name;
     $$("[data-swatch]", card).forEach((s) => s.setAttribute("aria-checked", String(s.dataset.swatch === o.id)));
@@ -807,12 +825,14 @@
     sortSel.value = state.sort;
 
     function render() {
-      let list = PRODUCTS.map((p, i) => ({ p, i, price: defaultOption(p).price }));
+      // Products without an MRP yet only show under "Any price" and sort to the end.
+      let list = PRODUCTS.map((p, i) => { const d = defaultOption(p); return { p, i, price: hasPrice(d) ? d.price : null }; });
       if (state.cat === "best") list = list.filter((x) => x.p.bestSeller);
       else if (state.cat !== "all") list = list.filter((x) => x.p.category === state.cat);
-      list = list.filter((x) => PRICE_BANDS[state.price](x.price));
-      if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price || a.i - b.i);
-      else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price || a.i - b.i);
+      list = list.filter((x) => state.price === "any" || (x.price !== null && PRICE_BANDS[state.price](x.price)));
+      const last = (x) => (x.price === null ? 1 : 0);
+      if (state.sort === "price-asc") list.sort((a, b) => last(a) - last(b) || a.price - b.price || a.i - b.i);
+      else if (state.sort === "price-desc") list.sort((a, b) => last(a) - last(b) || b.price - a.price || a.i - b.i);
       else list.sort((a, b) => (b.p.bestSeller ? 1 : 0) - (a.p.bestSeller ? 1 : 0) || a.i - b.i);
 
       grid.innerHTML = list.length
@@ -855,6 +875,7 @@
   /* ---------- Product page ---------- */
 
   function optionPriceHTML(p, o) {
+    if (!hasPrice(o)) return esc(t("price.ask"));
     const s = savingFor(p, o);
     return money(o.price) + (s ? `<s class="price-was"><span class="sr-only">${esc(t("price.sep"))}: </span>${money(s.separate)}</s>` : "");
   }
@@ -884,12 +905,12 @@
     if (p.type === "set") {
       const s = setInfo(p);
       const items = s ? s.items : [];
-      extra = `<ul class="contents">${items.map((o) => `<li><span>${esc(o.name)}${o.detail ? ` · <span class="nowrap">${esc(o.detail)}</span>` : ""}</span><span>${money(o.price)}</span></li>`).join("")}</ul>
+      extra = `<ul class="contents">${items.map((o) => `<li><span>${esc(o.name)}${o.detail ? ` · <span class="nowrap">${esc(o.detail)}</span>` : ""}</span><span>${esc(priceText(o))}</span></li>`).join("")}</ul>
         ${s && s.saving > 0 ? `<p class="save-line">${esc(t("product.saving", { amount: money(s.saving) }))}</p>` : ""}`;
     } else if (p.type === "shade") {
-      extra = `<ul class="contents">${p.options.map((o) => `<li><span><span class="swatch" style="--sw:${esc(o.swatch)}" aria-hidden="true"></span>${esc(o.name)}</span><span>${money(o.price)}</span></li>`).join("")}</ul>`;
+      extra = `<ul class="contents">${p.options.map((o) => `<li><span><span class="swatch" style="--sw:${esc(o.swatch)}" aria-hidden="true"></span>${esc(o.name)}</span><span>${esc(priceText(o))}</span></li>`).join("")}</ul>`;
     } else if (p.type === "choice") {
-      extra = `<ul class="contents">${p.options.map((o) => `<li><span>${esc([optName(o), optDetail(o)].filter(Boolean).join(" · "))}</span><span>${money(o.price)}</span></li>`).join("")}</ul>`;
+      extra = `<ul class="contents">${p.options.map((o) => `<li><span>${esc([optName(o), optDetail(o)].filter(Boolean).join(" · "))}</span><span>${esc(priceText(o))}</span></li>`).join("")}</ul>`;
     }
     const title = p.type === "set" ? t("product.inSet") : p.type === "shade" ? t("product.shades") : p.type === "choice" ? t("product.options") : t("product.about");
     return `<section class="container details" aria-label="${esc(title)}">
@@ -915,17 +936,20 @@
 
     document.title = `${p.name} · ${STORE.name}`;
     try {
-      const prices = p.options.map((o) => o.price);
+      const prices = p.options.filter(hasPrice).map((o) => o.price);
       const ld = document.createElement("script");
       ld.type = "application/ld+json";
-      ld.textContent = JSON.stringify({
+      const data = {
         "@context": "https://schema.org", "@type": "Product", name: p.name,
         image: [new URL(img(p), location.href).href], description: `${p.line} ${p.about}`,
-        brand: { "@type": "Brand", name: "Atomy" }, category: p.category,
-        offers: prices.length > 1
+        brand: { "@type": "Brand", name: "Atomy" }, category: p.category
+      };
+      if (prices.length) {
+        data.offers = prices.length > 1
           ? { "@type": "AggregateOffer", priceCurrency: "NPR", lowPrice: Math.min(...prices), highPrice: Math.max(...prices), offerCount: prices.length }
-          : { "@type": "Offer", priceCurrency: "NPR", price: prices[0], url: location.href }
-      });
+          : { "@type": "Offer", priceCurrency: "NPR", price: prices[0], url: location.href };
+      }
+      ld.textContent = JSON.stringify(data);
       document.head.appendChild(ld);
     } catch (e) { /* structured data is optional */ }
     if (/^https?:$/.test(location.protocol)) {
@@ -957,6 +981,7 @@
               <button type="button" data-step="1" aria-label="${esc(t("product.qtyInc"))}">+</button>
             </div>
             <button type="button" class="btn btn-lg" data-add-main>${esc(t("card.add"))}</button>
+            <a class="btn btn-lg" data-ask-main href="${esc(askLink(p, sel))}" target="_blank" rel="noopener" hidden>${ICON_WA}<span>${esc(t("product.ask"))}</span></a>
           </div>
           <p class="assure">${ICON_CHAT}<span>${esc(t("product.assure"))}</span></p>
         </div>
@@ -988,9 +1013,17 @@
       $$(".option-row", root).forEach((row) => row.classList.toggle("is-selected", $("input", row).checked));
       qtyInput.value = qty;
       minus.disabled = qty <= 1;
+      // No MRP yet: swap quantity + "Add to cart" for an "Ask the price on WhatsApp" link.
+      const priced = hasPrice(sel);
+      $(".qty", root).hidden = !priced;
+      $("[data-add-main]", root).hidden = !priced;
+      const ask = $("[data-ask-main]", root);
+      ask.hidden = priced;
+      ask.href = askLink(p, sel);
       if (bar) {
         $("[data-bar-name]", bar).textContent = [p.name, p.type === "single" ? "" : (p.type === "shade" ? sel.name : optName(sel))].filter(Boolean).join(" · ");
-        $("[data-bar-price]", bar).textContent = money(sel.price * qty);
+        $("[data-bar-price]", bar).textContent = priced ? money(sel.price * qty) : t("price.ask");
+        $("[data-bar-add]", bar).textContent = t(priced ? "card.add" : "card.ask");
       }
     }
 
@@ -1007,14 +1040,17 @@
 
     // Sticky add-to-cart bar on phones once the main button scrolls away.
     if (bar && "IntersectionObserver" in window) {
-      const mainBtn = $("[data-add-main]", root);
-      $("[data-bar-add]", bar).addEventListener("click", (e) => addToCart(p, sel, qty, e.currentTarget, null));
+      const buyRow = $(".buy-row", root);
+      $("[data-bar-add]", bar).addEventListener("click", (e) => {
+        if (hasPrice(sel)) addToCart(p, sel, qty, e.currentTarget, null);
+        else window.open(askLink(p, sel), "_blank", "noopener");
+      });
       new IntersectionObserver(([entry]) => {
         const show = !entry.isIntersecting && entry.boundingClientRect.top < 0;
         bar.classList.toggle("is-visible", show);
         bar.toggleAttribute("inert", !show);
         document.body.classList.toggle("has-buy-bar", show);
-      }).observe(mainBtn);
+      }).observe(buyRow);
     }
 
     priceRefreshers.push(() => {
